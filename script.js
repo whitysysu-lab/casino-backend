@@ -689,15 +689,19 @@ function renderGamesGrid() {
     const isFav = state.favorites.includes(g.id);
     const isActive = hasActiveSession(g.id);
     const badgeHtml = isActive
-      ? `<div class="game-badge live-session">ИГРА</div>`
+      ? `<div class="game-badge live-session">В ИГРЕ</div>`
       : (g.badge ? `<div class="game-badge ${g.badge==='LIVE'||g.badge==='TOP'||g.badge==='HIT'?'hot':''}">${g.badge}</div>` : "");
+    const poster = (typeof gamePosterSVG === "function") ? gamePosterSVG(g.id) : icon(g.id, 42);
     return `
-      <div class="game-card ${isActive ? 'has-active' : ''}" onclick="openGame('${g.id}')">
-        <button class="fav-btn ${isFav ? 'is-fav' : ''}" onclick="toggleFavorite(event, '${g.id}')" title="В избранное">${icon(isFav ? "starFill" : "star", 14)}</button>
+      <div class="game-card poster-card ${isActive ? 'has-active' : ''}" onclick="openGame('${g.id}')">
+        ${poster}
+        <div class="poster-scrim"></div>
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" onclick="toggleFavorite(event, '${g.id}')" title="В избранное">${icon(isFav ? "starFill" : "star", 13)}</button>
         ${badgeHtml}
-        <div class="game-icon">${icon(g.id, 38)}</div>
-        <div class="game-name">${g.name}</div>
-        <div class="game-desc">${g.desc}</div>
+        <div class="poster-meta">
+          <div class="poster-kicker">T ORIGINALS</div>
+          <div class="game-name">${g.name}</div>
+        </div>
       </div>
     `;
   }).join("");
@@ -2122,8 +2126,8 @@ function drawCrashGraph(mult, crashed) {
   const endY = H - 22 - Math.pow(t, 1.35) * (H - 52);
 
   const grad = ctx.createLinearGradient(0, H, 0, 0);
-  grad.addColorStop(0, crashed ? "rgba(239,68,68,0.05)" : "rgba(245,185,66,0.04)");
-  grad.addColorStop(1, crashed ? "rgba(239,68,68,0.35)" : "rgba(16,185,129,0.32)");
+  grad.addColorStop(0, crashed ? "rgba(239,68,68,0.04)" : "rgba(0,231,1,0.03)");
+  grad.addColorStop(1, crashed ? "rgba(239,68,68,0.34)" : "rgba(0,231,1,0.28)");
 
   ctx.beginPath();
   ctx.moveTo(24, H - 22);
@@ -2136,7 +2140,7 @@ function drawCrashGraph(mult, crashed) {
   ctx.beginPath();
   ctx.moveTo(24, H - 22);
   ctx.quadraticCurveTo(24 + (endX - 24) * 0.65, H - 22, endX, endY);
-  ctx.strokeStyle = crashed ? "#ef4444" : "#34d399";
+  ctx.strokeStyle = crashed ? "#ef4444" : "#00e701";
   ctx.lineWidth = 3.5;
   ctx.lineCap = "round";
   ctx.stroke();

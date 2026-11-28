@@ -1,4 +1,4 @@
-# T Casino v4.2 — Go Edition (Telegram Mini App)
+# T Casino v5.0 — Go Edition (Pro iGaming UI) (Telegram Mini App)
 
 Единый компилируемый Go-сервис (веб-сервер API + Telegram-бот + раздача статики в одном бинарнике). Потребляет ~15–25 МБ RAM, стартует за доли секунды и полностью совместим с базой PostgreSQL (Neon).
 

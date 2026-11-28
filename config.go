@@ -17,7 +17,7 @@ const (
 	maxStarsBuy  int     = 10000
 	crashSpeed   float64 = 0.12 // mult(t) = exp(0.12 * t)
 	towerFloors  int     = 8
-	appVersion   string  = "4.2"
+	appVersion   string  = "5.0"
 	webhookPath  string  = "/tg/webhook"
 )
 

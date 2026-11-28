@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>T Casino</title>
-  <link rel="preload" href="/static/styles.css?v=4.2" as="style" />
-  <link rel="preload" href="/static/icons.js?v=4.2" as="script" />
-  <link rel="preload" href="/static/script.js?v=4.2" as="script" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preload" href="/static/styles.css?v=5.0" as="style" />
+  <link rel="preload" href="/static/icons.js?v=5.0" as="script" />
+  <link rel="preload" href="/static/posters.js?v=5.0" as="script" />
+  <link rel="preload" href="/static/script.js?v=5.0" as="script" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     (function () {
@@ -15,15 +19,15 @@
       try {
         tg.ready();
         tg.expand();
-        tg.setHeaderColor("#070a12");
-        tg.setBackgroundColor("#070a12");
+        tg.setHeaderColor("#0b0e14");
+        tg.setBackgroundColor("#0b0e14");
       } catch (e) {}
       setTimeout(function () {
         if (document.body) document.body.classList.remove("app-booting");
       }, 5000);
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=4.2" />
+  <link rel="stylesheet" href="/static/styles.css?v=5.0" />
 </head>
 <body class="app-booting">
 
@@ -66,24 +70,39 @@
   </div>
 
   <header>
-    <div class="brand" onclick="switchTab('lobby')"><span id="brandIcon"></span>T <span>CASINO</span></div>
+    <div class="brand" onclick="switchTab('lobby')">
+      <span class="brand-mark"><span id="brandIcon"></span></span>
+      <div class="brand-word">T<span>CASINO</span></div>
+    </div>
     <div class="header-right">
       <button id="soundToggle" class="icon-pill" onclick="toggleSound()" title="Звук"></button>
       <button id="demoToggle" class="demo-pill" onclick="toggleDemo()">ДЕМО ВЫКЛ</button>
-      <div class="balance-box" id="balanceBox" onclick="switchTab('wallet')">$<span id="balanceDisplay">0.00</span></div>
+      <div class="balance-box" id="balanceBox" onclick="switchTab('wallet')">
+        <span class="bal-val">$<span id="balanceDisplay">0.00</span></span>
+        <span class="bal-plus">+</span>
+      </div>
     </div>
   </header>
 
   <main>
     <!-- ЛОББИ -->
     <section id="view-lobby" class="view active">
-      <div class="welcome-card">
-        <div class="welcome-ava" id="welcomeAva">T</div>
-        <div class="welcome-info">
-          <h2 id="welcomeTitle">Добро пожаловать в T Casino!</h2>
-          <p id="welcomeSub">21 игра • 100 Stars = $1 • Вывод от $1</p>
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div class="hero-user">
+            <div class="welcome-ava" id="welcomeAva">T</div>
+            <div>
+              <div class="hero-kicker">T ORIGINALS • v5.0</div>
+              <h2 id="welcomeTitle">Добро пожаловать!</h2>
+            </div>
+          </div>
+          <span class="welcome-tag">v5.0 Go</span>
         </div>
-        <div class="welcome-tag">v4.2 Go</div>
+        <p class="hero-sub" id="welcomeSub">21 игра • 100 Stars = $1 • Мгновенный кэшаут</p>
+        <div class="hero-actions">
+          <button class="hero-cta" onclick="openGame('chicken')">Chicken Road →</button>
+          <button class="hero-cta secondary" onclick="openGame('slots')">Sugar Rush 7×7</button>
+        </div>
       </div>
 
       <div class="search-wrap">
@@ -360,7 +379,8 @@
     <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')"><span class="ico" data-ico="profile" data-size="21"></span>Профиль</button>
   </nav>
 
-  <script src="/static/icons.js?v=4.2"></script>
-  <script src="/static/script.js?v=4.2"></script>
+  <script src="/static/icons.js?v=5.0"></script>
+  <script src="/static/posters.js?v=5.0"></script>
+  <script src="/static/script.js?v=5.0"></script>
 </body>
 </html>
