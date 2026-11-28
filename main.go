@@ -21,6 +21,9 @@ type Server struct {
 	httpClient *http.Client
 	limiter    *RateLimiter
 	bgWG       sync.WaitGroup
+	crashCache sync.Map
+	settingsMu sync.RWMutex
+	settings   RuntimeSettings
 }
 
 func (s *Server) runAsync(fn func()) {
@@ -130,7 +133,7 @@ func (s *Server) securityAndCORSMiddleware(next http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Telegram-Init-Data")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Telegram-Init-Data, X-Owner-Pin")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -207,11 +210,23 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/play/penalty", s.handlePlayPenalty)
 	mux.HandleFunc("POST /api/play/scratch", s.handlePlayScratch)
 	mux.HandleFunc("POST /api/play/dice7", s.handlePlayDice7)
+	mux.HandleFunc("POST /api/play/chicken/start", s.handleChickenStart)
+	mux.HandleFunc("POST /api/play/chicken/step", s.handleChickenStep)
+	mux.HandleFunc("POST /api/play/chicken/cashout", s.handleChickenCashout)
 
-	// Админ-панель
+	// Админ-панель и персонал
 	mux.HandleFunc("GET /api/admin/overview", s.handleAdminOverview)
 	mux.HandleFunc("POST /api/admin/balance", s.handleAdminBalance)
 	mux.HandleFunc("POST /api/admin/withdraw/handle", s.handleAdminWithdraw)
+	mux.HandleFunc("GET /api/admin/staff", s.handleAdminStaffList)
+	mux.HandleFunc("POST /api/admin/staff/save", s.handleAdminStaffSave)
+	mux.HandleFunc("POST /api/admin/staff/delete", s.handleAdminStaffDelete)
+
+	// Панель управления главного админа (Owner + PIN)
+	mux.HandleFunc("POST /api/owner/verify", s.handleOwnerVerify)
+	mux.HandleFunc("GET /api/owner/settings", s.handleOwnerGetSettings)
+	mux.HandleFunc("POST /api/owner/settings", s.handleOwnerUpdateSettings)
+	mux.HandleFunc("GET /api/owner/audit", s.handleOwnerAuditLogs)
 
 	return s.securityAndCORSMiddleware(gzipMiddleware(mux))
 }
@@ -243,6 +258,9 @@ func main() {
 		httpClient: &http.Client{Timeout: 10 * time.Second},
 		limiter:    newRateLimiter(),
 	}
+	loadStCtx, cancelSt := context.WithTimeout(rootCtx, 10*time.Second)
+	srv.loadRuntimeSettings(loadStCtx)
+	cancelSt()
 
 	httpServer := &http.Server{
 		Addr:              "0.0.0.0:" + cfg.Port,

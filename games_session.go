@@ -46,6 +46,10 @@ func (s *Server) handleMinesStart(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
 		writeHandledError(w, err)
 		return
@@ -254,7 +258,8 @@ func (s *Server) handleMinesReveal(w http.ResponseWriter, r *http.Request) {
 	mult := minesMultiplier(minesCount, len(revealed))
 	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
 
-	if len(revealed) == 25-minesCount || potCents >= s.cfg.MaxWinCents {
+	st := s.getSettings()
+	if len(revealed) == 25-minesCount || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
 		var newBal int64
 		err = tx.QueryRow(
 			ctx,
@@ -409,12 +414,16 @@ func nowFloatSec() float64 {
 	return float64(time.Now().UnixNano()) / 1e9
 }
 
-func crashCurrentMult(startedAt float64) float64 {
-	elapsed := nowFloatSec() - startedAt
+func crashMultAt(startedAt, atSec float64) float64 {
+	elapsed := atSec - startedAt
 	if elapsed < 0 {
 		elapsed = 0
 	}
 	return round2(math.Exp(crashSpeed * elapsed))
+}
+
+func crashCurrentMult(startedAt float64) float64 {
+	return crashMultAt(startedAt, nowFloatSec())
 }
 
 func drawCrashPoint() float64 {
@@ -429,8 +438,8 @@ func drawCrashPoint() float64 {
 	return round2(val)
 }
 
-func (s *Server) settleCrashIfEnded(ctx context.Context, tx pgx.Tx, g *crashGameRow, curUserBal int64) (map[string]any, error) {
-	nowMult := crashCurrentMult(g.StartedAt)
+func (s *Server) settleCrashIfEndedAt(ctx context.Context, tx pgx.Tx, g *crashGameRow, curUserBal int64, atSec float64) (map[string]any, error) {
+	nowMult := crashMultAt(g.StartedAt, atSec)
 
 	if g.AutoCashout >= 1.05 && nowMult >= g.AutoCashout && g.AutoCashout <= g.CrashPoint {
 		winCents := s.capWin(int64(math.Round(float64(g.BetCents) * g.AutoCashout)))
@@ -449,6 +458,7 @@ func (s *Server) settleCrashIfEnded(ctx context.Context, tx pgx.Tx, g *crashGame
 		if _, err := tx.Exec(ctx, `UPDATE crash_games SET active = 0 WHERE user_id = $1`, g.UserID); err != nil {
 			return nil, err
 		}
+		s.crashCache.Delete(g.UserID)
 		return map[string]any{
 			"status":      "cashed_out",
 			"multiplier":  g.AutoCashout,
@@ -462,6 +472,7 @@ func (s *Server) settleCrashIfEnded(ctx context.Context, tx pgx.Tx, g *crashGame
 		if _, err := tx.Exec(ctx, `UPDATE crash_games SET active = 0 WHERE user_id = $1`, g.UserID); err != nil {
 			return nil, err
 		}
+		s.crashCache.Delete(g.UserID)
 		return map[string]any{
 			"status":      "crashed",
 			"multiplier":  g.CrashPoint,
@@ -474,6 +485,10 @@ func (s *Server) settleCrashIfEnded(ctx context.Context, tx pgx.Tx, g *crashGame
 	return nil, nil
 }
 
+func (s *Server) settleCrashIfEnded(ctx context.Context, tx pgx.Tx, g *crashGameRow, curUserBal int64) (map[string]any, error) {
+	return s.settleCrashIfEndedAt(ctx, tx, g, curUserBal, nowFloatSec())
+}
+
 type crashStartReq struct {
 	Bet         float64 `json:"bet"`
 	AutoCashout float64 `json:"auto_cashout"`
@@ -483,6 +498,10 @@ func (s *Server) handleCrashStart(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, err := s.getCurrentUser(ctx, r)
 	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -598,20 +617,31 @@ func (s *Server) handleCrashStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if activeFlag == 0 {
+		s.crashCache.Delete(u.UserID)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status":      "crashed",
 			"crash_point": 1.0,
 			"balance":     toDollars(newBal),
 			"started_at":  now,
+			"server_time": nowFloatSec(),
 			"speed":       crashSpeed,
 		})
 		return
 	}
 
+	s.crashCache.Store(u.UserID, crashGameRow{
+		UserID:      u.UserID,
+		BetCents:    betCents,
+		CrashPoint:  cp,
+		AutoCashout: req.AutoCashout,
+		StartedAt:   now,
+	})
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":       "flying",
 		"balance":      toDollars(newBal),
 		"started_at":   now,
+		"server_time":  nowFloatSec(),
 		"speed":        crashSpeed,
 		"auto_cashout": req.AutoCashout,
 	})
@@ -619,10 +649,25 @@ func (s *Server) handleCrashStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCrashState(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	u, err := s.getCurrentUser(ctx, r)
+	uid, err := s.authUserIDOnly(r)
 	if err != nil {
 		writeHandledError(w, err)
 		return
+	}
+
+	if cached, ok := s.crashCache.Load(uid); ok {
+		cg := cached.(crashGameRow)
+		nowSec := nowFloatSec()
+		nowMult := crashMultAt(cg.StartedAt, nowSec)
+		autoHit := cg.AutoCashout >= 1.05 && nowMult >= cg.AutoCashout && cg.AutoCashout <= cg.CrashPoint
+		if !autoHit && nowMult < cg.CrashPoint {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"status":      "flying",
+				"multiplier":  nowMult,
+				"server_time": nowSec,
+			})
+			return
+		}
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -633,19 +678,24 @@ func (s *Server) handleCrashState(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 
 	var curBal int64
-	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&curBal); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, uid).Scan(&curBal); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
+			return
+		}
 		writeHandledError(w, err)
 		return
 	}
 
 	var g crashGameRow
-	g.UserID = u.UserID
+	g.UserID = uid
 	err = tx.QueryRow(
 		ctx,
 		`SELECT bet_cents, crash_point, auto_cashout, started_at FROM crash_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
-		u.UserID,
+		uid,
 	).Scan(&g.BetCents, &g.CrashPoint, &g.AutoCashout, &g.StartedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
+		s.crashCache.Delete(uid)
 		writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
 		return
 	}
@@ -668,18 +718,75 @@ func (s *Server) handleCrashState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.crashCache.Store(uid, g)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status":     "flying",
-		"multiplier": crashCurrentMult(g.StartedAt),
+		"status":      "flying",
+		"multiplier":  crashCurrentMult(g.StartedAt),
+		"server_time": nowFloatSec(),
 	})
 }
 
 func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
+	clickTime := nowFloatSec()
 	ctx := r.Context()
-	u, err := s.getCurrentUser(ctx, r)
+
+	uid, err := s.authUserIDOnly(r)
 	if err != nil {
 		writeHandledError(w, err)
 		return
+	}
+
+	if cached, ok := s.crashCache.Load(uid); ok {
+		cg := cached.(crashGameRow)
+		nowMult := crashMultAt(cg.StartedAt, clickTime)
+		autoHit := cg.AutoCashout >= 1.05 && nowMult >= cg.AutoCashout && cg.AutoCashout <= cg.CrashPoint
+		if !autoHit && nowMult < cg.CrashPoint {
+			if nowMult < 1.01 {
+				nowMult = 1.01
+			}
+			cashMult := nowMult
+			if cashMult > cg.CrashPoint {
+				cashMult = cg.CrashPoint
+			}
+			winCents := s.capWin(int64(math.Round(float64(cg.BetCents) * cashMult)))
+			var newBal int64
+			err := s.pool.QueryRow(
+				ctx,
+				`WITH locked AS (
+					SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE
+				), closed AS (
+					UPDATE crash_games SET active = 0
+					WHERE user_id = (SELECT user_id FROM locked) AND active = 1
+					RETURNING user_id
+				), updated AS (
+					UPDATE users
+					SET balance_cents = balance_cents + $2,
+					    total_won_cents = total_won_cents + $2
+					WHERE user_id = (SELECT user_id FROM closed)
+					RETURNING balance_cents
+				)
+				INSERT INTO transactions (user_id, kind, amount_cents, balance_after_cents, meta)
+				SELECT $1, 'crash_win', $2, balance_cents, $3 FROM updated
+				RETURNING balance_after_cents`,
+				uid, winCents, fmt.Sprintf("mult=%.2f", cashMult),
+			).Scan(&newBal)
+			if err == nil {
+				s.crashCache.Delete(uid)
+				writeJSON(w, http.StatusOK, map[string]any{
+					"status":      "cashed_out",
+					"multiplier":  cashMult,
+					"crash_point": cg.CrashPoint,
+					"win":         toDollars(winCents),
+					"balance":     toDollars(newBal),
+				})
+				return
+			}
+			if errors.Is(err, pgx.ErrNoRows) {
+				s.crashCache.Delete(uid)
+				writeError(w, http.StatusBadRequest, "Нет активного полёта")
+				return
+			}
+		}
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -690,19 +797,20 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 
 	var curBal int64
-	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&curBal); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, uid).Scan(&curBal); err != nil {
 		writeHandledError(w, err)
 		return
 	}
 
 	var g crashGameRow
-	g.UserID = u.UserID
+	g.UserID = uid
 	err = tx.QueryRow(
 		ctx,
 		`SELECT bet_cents, crash_point, auto_cashout, started_at FROM crash_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
-		u.UserID,
+		uid,
 	).Scan(&g.BetCents, &g.CrashPoint, &g.AutoCashout, &g.StartedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
+		s.crashCache.Delete(uid)
 		writeError(w, http.StatusBadRequest, "Нет активного полёта")
 		return
 	}
@@ -711,7 +819,7 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settled, err := s.settleCrashIfEnded(ctx, tx, &g, curBal)
+	settled, err := s.settleCrashIfEndedAt(ctx, tx, &g, curBal, clickTime)
 	if err != nil {
 		writeHandledError(w, err)
 		return
@@ -725,10 +833,9 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nowMult := crashCurrentMult(g.StartedAt)
+	nowMult := crashMultAt(g.StartedAt, clickTime)
 	if nowMult < 1.01 {
-		writeError(w, http.StatusBadRequest, "Подождите долю секунды (минимум 1.01x)")
-		return
+		nowMult = 1.01
 	}
 	cashMult := nowMult
 	if cashMult > g.CrashPoint {
@@ -740,17 +847,17 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 	err = tx.QueryRow(
 		ctx,
 		`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
-		winCents, u.UserID,
+		winCents, uid,
 	).Scan(&newBal)
 	if err != nil {
 		writeHandledError(w, err)
 		return
 	}
-	if err := logTransaction(ctx, tx, u.UserID, "crash_win", winCents, newBal, fmt.Sprintf("mult=%.2f", cashMult)); err != nil {
+	if err := logTransaction(ctx, tx, uid, "crash_win", winCents, newBal, fmt.Sprintf("mult=%.2f", cashMult)); err != nil {
 		writeHandledError(w, err)
 		return
 	}
-	if _, err := tx.Exec(ctx, `UPDATE crash_games SET active = 0 WHERE user_id = $1`, u.UserID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE crash_games SET active = 0 WHERE user_id = $1`, uid); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -758,6 +865,7 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	s.crashCache.Delete(uid)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":      "cashed_out",
@@ -803,6 +911,10 @@ func (s *Server) handleTowerStart(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, err := s.getCurrentUser(ctx, r)
 	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -1007,7 +1119,8 @@ func (s *Server) handleTowerClimb(w http.ResponseWriter, r *http.Request) {
 	mult := towerMultiplier(diff, nextFloor)
 	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
 
-	if nextFloor >= towerFloors || potCents >= s.cfg.MaxWinCents {
+	st := s.getSettings()
+	if nextFloor >= towerFloors || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
 		var newBal int64
 		err = tx.QueryRow(
 			ctx,
@@ -1184,6 +1297,10 @@ func (s *Server) handleBlackjackStart(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, err := s.getCurrentUser(ctx, r)
 	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -1603,5 +1720,365 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 		"dealer_score": dSc,
 		"win":          toDollars(winCents),
 		"balance":      toDollars(newBal),
+	})
+}
+
+
+// ==================== 21. CHICKEN ROAD (RTP 94%) ====================
+
+type chickenDiffCfg struct {
+	hazardProb float64
+	maxSteps   int
+}
+
+var chickenConfigs = map[string]chickenDiffCfg{
+	"easy":      {hazardProb: 0.10, maxSteps: 15},
+	"medium":    {hazardProb: 0.20, maxSteps: 12},
+	"hard":      {hazardProb: 1.0 / 3.0, maxSteps: 10},
+	"daredevil": {hazardProb: 0.50, maxSteps: 8},
+}
+
+func chickenMultiplier(diff string, step int) float64 {
+	if step <= 0 {
+		return 1.0
+	}
+	cfg, ok := chickenConfigs[diff]
+	if !ok {
+		cfg = chickenConfigs["medium"]
+	}
+	safeProb := 1.0 - cfg.hazardProb
+	m := round2(0.94 / math.Pow(safeProb, float64(step)))
+	if m < 1.02 {
+		return 1.02
+	}
+	return m
+}
+
+func drawChickenCrashStep(diff string) int {
+	cfg := chickenConfigs[diff]
+	for step := 1; step <= cfg.maxSteps; step++ {
+		r := float64(cryptoRandInt(1000000)) / 1000000.0
+		if r < cfg.hazardProb {
+			return step
+		}
+	}
+	return cfg.maxSteps + 1
+}
+
+type chickenStartReq struct {
+	Bet        float64 `json:"bet"`
+	Difficulty string  `json:"difficulty"`
+}
+
+func (s *Server) handleChickenStart(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	var req chickenStartReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	betCents, err := s.validateBetCents(req.Bet)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if req.Difficulty == "" {
+		req.Difficulty = "medium"
+	}
+	cfg, ok := chickenConfigs[req.Difficulty]
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Некорректная сложность")
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var bal int64
+	err = tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&bal)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && bal < betCents) {
+		writeError(w, http.StatusBadRequest, "Недостаточно средств")
+		return
+	}
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var active int
+	err = tx.QueryRow(ctx, `SELECT active FROM chicken_games WHERE user_id = $1 AND active = 1 FOR UPDATE`, u.UserID).Scan(&active)
+	if err == nil {
+		writeError(w, http.StatusBadRequest, "Завершите текущий забег в Chicken Road")
+		return
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		writeHandledError(w, err)
+		return
+	}
+
+	var newBal int64
+	err = tx.QueryRow(
+		ctx,
+		`UPDATE users
+		 SET balance_cents = balance_cents - $1,
+		     games_played = games_played + 1,
+		     total_wagered_cents = total_wagered_cents + $1
+		 WHERE user_id = $2
+		 RETURNING balance_cents`,
+		betCents, u.UserID,
+	).Scan(&newBal)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := logTransaction(ctx, tx, u.UserID, "chicken_bet", -betCents, newBal, "diff="+req.Difficulty); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	crashStep := drawChickenCrashStep(req.Difficulty)
+	_, err = tx.Exec(
+		ctx,
+		`INSERT INTO chicken_games (user_id, bet_cents, difficulty, step, crash_step, active)
+		 VALUES ($1, $2, $3, 0, $4, 1)
+		 ON CONFLICT (user_id) DO UPDATE SET
+		     bet_cents = EXCLUDED.bet_cents,
+		     difficulty = EXCLUDED.difficulty,
+		     step = 0,
+		     crash_step = EXCLUDED.crash_step,
+		     active = 1`,
+		u.UserID, betCents, req.Difficulty, crashStep,
+	)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"balance":    toDollars(newBal),
+		"bet":        toDollars(betCents),
+		"difficulty": req.Difficulty,
+		"max_steps":  cfg.maxSteps,
+		"step":       0,
+		"multiplier": 1.0,
+	})
+}
+
+func (s *Server) handleChickenStep(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 60, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var userBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&userBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var betCents int64
+	var diff string
+	var step, crashStep int
+	err = tx.QueryRow(
+		ctx,
+		`SELECT bet_cents, difficulty, step, crash_step FROM chicken_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
+		u.UserID,
+	).Scan(&betCents, &diff, &step, &crashStep)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusBadRequest, "Нет активного забега в Chicken Road")
+		return
+	}
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	cfg, ok := chickenConfigs[diff]
+	if !ok {
+		cfg = chickenConfigs["medium"]
+	}
+
+	nextStep := step + 1
+	if nextStep >= crashStep {
+		if _, err := tx.Exec(ctx, `UPDATE chicken_games SET active = 0, step = $1 WHERE user_id = $2`, nextStep, u.UserID); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		if err := tx.Commit(ctx); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":     "boom",
+			"step":       nextStep,
+			"crash_step": crashStep,
+			"balance":    toDollars(userBal),
+		})
+		return
+	}
+
+	mult := chickenMultiplier(diff, nextStep)
+	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+
+	st := s.getSettings()
+	if nextStep >= cfg.maxSteps || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
+		var newBal int64
+		err = tx.QueryRow(
+			ctx,
+			`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+			potCents, u.UserID,
+		).Scan(&newBal)
+		if err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		if err := logTransaction(ctx, tx, u.UserID, "chicken_win", potCents, newBal, fmt.Sprintf("step=%d:mult=%.2f", nextStep, mult)); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		if _, err := tx.Exec(ctx, `UPDATE chicken_games SET active = 0, step = $1 WHERE user_id = $2`, nextStep, u.UserID); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		if err := tx.Commit(ctx); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":     "win_all",
+			"step":       nextStep,
+			"crash_step": crashStep,
+			"multiplier": mult,
+			"win":        toDollars(potCents),
+			"balance":    toDollars(newBal),
+		})
+		return
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE chicken_games SET step = $1 WHERE user_id = $2`, nextStep, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":        "safe",
+		"step":          nextStep,
+		"multiplier":    mult,
+		"potential_win": toDollars(potCents),
+	})
+}
+
+func (s *Server) handleChickenCashout(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var dummyBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&dummyBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var betCents int64
+	var diff string
+	var step, crashStep int
+	err = tx.QueryRow(
+		ctx,
+		`SELECT bet_cents, difficulty, step, crash_step FROM chicken_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
+		u.UserID,
+	).Scan(&betCents, &diff, &step, &crashStep)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusBadRequest, "Нет активного забега")
+		return
+	}
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if step <= 0 {
+		writeError(w, http.StatusBadRequest, "Сделайте хотя бы один шаг по дороге")
+		return
+	}
+
+	mult := chickenMultiplier(diff, step)
+	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+
+	var newBal int64
+	err = tx.QueryRow(
+		ctx,
+		`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+		winCents, u.UserID,
+	).Scan(&newBal)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := logTransaction(ctx, tx, u.UserID, "chicken_win", winCents, newBal, fmt.Sprintf("step=%d:mult=%.2f", step, mult)); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if _, err := tx.Exec(ctx, `UPDATE chicken_games SET active = 0 WHERE user_id = $1`, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"win":        toDollars(winCents),
+		"multiplier": mult,
+		"step":       step,
+		"crash_step": crashStep,
+		"balance":    toDollars(newBal),
 	})
 }

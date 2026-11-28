@@ -17,7 +17,7 @@ const (
 	maxStarsBuy  int     = 10000
 	crashSpeed   float64 = 0.12 // mult(t) = exp(0.12 * t)
 	towerFloors  int     = 8
-	appVersion   string  = "3.1"
+	appVersion   string  = "4.2"
 	webhookPath  string  = "/tg/webhook"
 )
 
@@ -37,6 +37,7 @@ type Config struct {
 	MaxPendingWithdrawals int
 	BotMode               string // "webhook" or "polling"
 	WebhookSecret         string
+	OwnerPanelPin         string
 }
 
 func loadConfig() (*Config, error) {
@@ -87,6 +88,11 @@ func loadConfig() (*Config, error) {
 		webhookSecret = hex.EncodeToString(mac.Sum(nil))[:48]
 	}
 
+	ownerPin := strings.TrimSpace(os.Getenv("OWNER_PANEL_PIN"))
+	if ownerPin == "" {
+		ownerPin = "594431"
+	}
+
 	return &Config{
 		BotToken:              botToken,
 		DatabaseURL:           dbURL,
@@ -103,6 +109,7 @@ func loadConfig() (*Config, error) {
 		MaxPendingWithdrawals: maxPendingWD,
 		BotMode:               botMode,
 		WebhookSecret:         webhookSecret,
+		OwnerPanelPin:         ownerPin,
 	}, nil
 }
 

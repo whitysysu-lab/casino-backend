@@ -12,12 +12,70 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ==================== 1. СЛОТЫ (RTP ~90.5%) ====================
+// ==================== 1. SUGAR RUSH СЛОТЫ (7×7 Cluster & Tumble, RTP ~94.8%) ====================
 
-var slotSymbols = []string{"🍒", "🍋", "🍇", "🔔", "💎", "7️⃣"}
+var sugarCumWeights = []int{22, 42, 60, 74, 85, 94, 100}
+
+var sugarBasePay = [7][8]float64{
+	{0.65, 0.90, 1.30, 1.85, 2.60, 4.20, 7.20, 15.0},   // 0 orange bear
+	{0.80, 1.10, 1.60, 2.35, 3.40, 5.50, 9.80, 20.0},   // 1 purple bear
+	{1.00, 1.40, 2.10, 3.00, 4.40, 7.20, 13.0, 28.0},   // 2 red bear
+	{1.30, 1.90, 2.75, 4.00, 6.00, 9.80, 18.0, 38.0},   // 3 green star
+	{1.70, 2.50, 3.65, 5.50, 8.00, 13.5, 26.0, 58.0},   // 4 pink bean
+	{2.35, 3.50, 5.20, 7.80, 11.7, 19.5, 39.0, 85.0},   // 5 blue heart
+	{3.25, 5.00, 7.50, 11.5, 17.5, 29.0, 58.0, 130.0},  // 6 gold lollipop
+}
+
+func drawSugarSymbol() int {
+	r := cryptoRandInt(100)
+	for i, cw := range sugarCumWeights {
+		if r < cw {
+			return i
+		}
+	}
+	return 0
+}
+
+func sugarPayFor(sym, size int) float64 {
+	row := sugarBasePay[sym]
+	switch {
+	case size <= 5:
+		return row[0]
+	case size == 6:
+		return row[1]
+	case size == 7:
+		return row[2]
+	case size == 8:
+		return row[3]
+	case size == 9:
+		return row[4]
+	case size <= 11:
+		return row[5]
+	case size <= 14:
+		return row[6]
+	default:
+		return row[7]
+	}
+}
 
 type betReq struct {
 	Bet float64 `json:"bet"`
+}
+
+type sugarCluster struct {
+	Symbol int     `json:"symbol"`
+	Cells  []int   `json:"cells"`
+	Mult   float64 `json:"mult"`
+	SpotX  int     `json:"spot_x"`
+}
+
+type sugarStep struct {
+	Exploded    []int          `json:"exploded"`
+	Clusters    []sugarCluster `json:"clusters"`
+	Multipliers []int          `json:"multipliers"`
+	StepMult    float64        `json:"step_mult"`
+	StepWin     float64        `json:"step_win"`
+	NextGrid    []int          `json:"next_grid"`
 }
 
 func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
@@ -38,26 +96,136 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reels := []string{
-		cryptoChoiceString(slotSymbols),
-		cryptoChoiceString(slotSymbols),
-		cryptoChoiceString(slotSymbols),
+	grid := make([]int, 49)
+	for i := 0; i < 49; i++ {
+		grid[i] = drawSugarSymbol()
 	}
-	mult := 0.0
-	if reels[0] == reels[1] && reels[1] == reels[2] {
-		switch reels[0] {
-		case "7️⃣":
-			mult = 20.0
-		case "💎":
-			mult = 12.0
-		default:
-			mult = 6.0
+	initialGrid := make([]int, 49)
+	copy(initialGrid, grid)
+
+	hits := make([]int, 49)
+	steps := make([]sugarStep, 0, 4)
+	totalMult := 0.0
+	dirs := [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+
+	for cascade := 0; cascade < 15; cascade++ {
+		visited := make([]bool, 49)
+		stepClusters := make([]sugarCluster, 0)
+		explodedMap := make(map[int]bool)
+
+		for idx := 0; idx < 49; idx++ {
+			if visited[idx] {
+				continue
+			}
+			sym := grid[idx]
+			stack := []int{idx}
+			visited[idx] = true
+			comp := make([]int, 0, 8)
+			for len(stack) > 0 {
+				cur := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				comp = append(comp, cur)
+				row, col := cur/7, cur%7
+				for _, d := range dirs {
+					nr, nc := row+d[0], col+d[1]
+					if nr >= 0 && nr < 7 && nc >= 0 && nc < 7 {
+						nv := nr*7 + nc
+						if !visited[nv] && grid[nv] == sym {
+							visited[nv] = true
+							stack = append(stack, nv)
+						}
+					}
+				}
+			}
+			if len(comp) >= 5 {
+				base := sugarPayFor(sym, len(comp))
+				spotSum := 0
+				for _, cell := range comp {
+					if hits[cell] >= 2 {
+						sp := 1 << (hits[cell] - 1)
+						if sp > 128 {
+							sp = 128
+						}
+						spotSum += sp
+					}
+					explodedMap[cell] = true
+				}
+				effMult := base
+				if spotSum > 0 {
+					effMult = base * float64(spotSum)
+				}
+				stepClusters = append(stepClusters, sugarCluster{
+					Symbol: sym,
+					Cells:  comp,
+					Mult:   round2(effMult),
+					SpotX:  spotSum,
+				})
+			}
 		}
-	} else if reels[0] == reels[1] || reels[1] == reels[2] || reels[0] == reels[2] {
-		mult = 1.55
+
+		if len(stepClusters) == 0 {
+			break
+		}
+
+		stepMult := 0.0
+		for _, cl := range stepClusters {
+			stepMult += cl.Mult
+		}
+		totalMult = round2(totalMult + stepMult)
+
+		explodedList := make([]int, 0, len(explodedMap))
+		for cell := range explodedMap {
+			explodedList = append(explodedList, cell)
+			if hits[cell] < 8 {
+				hits[cell]++
+			}
+		}
+		sort.Ints(explodedList)
+
+		for col := 0; col < 7; col++ {
+			kept := make([]int, 0, 7)
+			for row := 0; row < 7; row++ {
+				cell := row*7 + col
+				if !explodedMap[cell] {
+					kept = append(kept, grid[cell])
+				}
+			}
+			missing := 7 - len(kept)
+			for row := 0; row < missing; row++ {
+				grid[row*7+col] = drawSugarSymbol()
+			}
+			for i, sym := range kept {
+				grid[(missing+i)*7+col] = sym
+			}
+		}
+
+		multSpots := make([]int, 49)
+		for i := 0; i < 49; i++ {
+			if hits[i] == 1 {
+				multSpots[i] = 1
+			} else if hits[i] >= 2 {
+				sp := 1 << (hits[i] - 1)
+				if sp > 128 {
+					sp = 128
+				}
+				multSpots[i] = sp
+			}
+		}
+		nextGrid := make([]int, 49)
+		copy(nextGrid, grid)
+
+		stepWinCents := int64(math.Round(float64(betCents) * stepMult))
+		steps = append(steps, sugarStep{
+			Exploded:    explodedList,
+			Clusters:    stepClusters,
+			Multipliers: multSpots,
+			StepMult:    round2(stepMult),
+			StepWin:     toDollars(stepWinCents),
+			NextGrid:    nextGrid,
+		})
 	}
 
-	rawWin := int64(math.Round(float64(betCents) * mult))
+	rawWin := int64(math.Round(float64(betCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "slots", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -65,10 +233,11 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"reels":      reels,
-		"multiplier": mult,
-		"win":        toDollars(winCents),
-		"balance":    toDollars(newBal),
+		"initial_grid": initialGrid,
+		"steps":        steps,
+		"multiplier":   round2(totalMult),
+		"win":          toDollars(winCents),
+		"balance":      toDollars(newBal),
 	})
 }
 
@@ -343,6 +512,10 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
 		writeHandledError(w, err)
 		return
@@ -504,18 +677,22 @@ func (s *Server) handlePlayPlinko(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	st := s.getSettings()
 	totalBetCents := betCents * int64(balls)
-	if totalBetCents > s.cfg.MaxBetCents {
+	if st.MaxBetEnabled && totalBetCents > st.MaxBetCents {
 		writeError(
 			w,
 			http.StatusBadRequest,
-			fmt.Sprintf("Сумма (%d × $%.2f = $%.2f) превышает лимит $%.2f", balls, toDollars(betCents), toDollars(totalBetCents), s.cfg.MaxBetUSD),
+			fmt.Sprintf("Сумма (%d × $%.2f = $%.2f) превышает лимит $%.2f", balls, toDollars(betCents), toDollars(totalBetCents), st.MaxBetUSD),
 		)
 		return
 	}
 
 	drops := make([]plinkoDrop, 0, balls)
-	remainingCap := s.cfg.MaxWinCents
+	remainingCap := int64(math.MaxInt64 / 2)
+	if st.MaxWinEnabled {
+		remainingCap = st.MaxWinCents
+	}
 	var totalWinCents int64
 
 	for i := 0; i < balls; i++ {

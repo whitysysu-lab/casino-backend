@@ -70,15 +70,20 @@ func (s *Server) validateBetCents(dollars float64) (int64, error) {
 	if math.IsNaN(dollars) || math.IsInf(dollars, 0) || dollars <= 0 {
 		return 0, newAPIError(http.StatusBadRequest, "Некорректная ставка")
 	}
-	if dollars > s.cfg.MaxBetUSD+0.0049 {
-		return 0, newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная ставка — $%.2f", s.cfg.MaxBetUSD))
+	st := s.getSettings()
+	if st.MaxBetEnabled {
+		if dollars > st.MaxBetUSD+0.0049 {
+			return 0, newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная ставка — $%.2f", st.MaxBetUSD))
+		}
+	} else if dollars > 10000000.0 {
+		return 0, newAPIError(http.StatusBadRequest, "Слишком большая ставка")
 	}
 	betCents := toCents(dollars)
 	if betCents <= 0 {
 		return 0, newAPIError(http.StatusBadRequest, "Некорректная ставка")
 	}
-	if betCents > s.cfg.MaxBetCents {
-		return 0, newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная ставка — $%.2f", s.cfg.MaxBetUSD))
+	if st.MaxBetEnabled && betCents > st.MaxBetCents {
+		return 0, newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная ставка — $%.2f", st.MaxBetUSD))
 	}
 	return betCents, nil
 }
@@ -87,8 +92,9 @@ func (s *Server) capWin(winCents int64) int64 {
 	if winCents < 0 {
 		return 0
 	}
-	if winCents > s.cfg.MaxWinCents {
-		return s.cfg.MaxWinCents
+	st := s.getSettings()
+	if st.MaxWinEnabled && winCents > st.MaxWinCents {
+		return st.MaxWinCents
 	}
 	return winCents
 }

@@ -24,6 +24,8 @@ body {
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   min-height: 100vh;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Тосты */
@@ -281,7 +283,7 @@ input:disabled, select:disabled { opacity: 0.5; }
   font-size: 44px; position: relative;
   box-shadow: inset 0 8px 14px rgba(0,0,0,0.85), inset 0 -8px 14px rgba(0,0,0,0.85);
 }
-.reel-window.spinning span { animation: slotSpin 0.1s linear infinite; filter: blur(1px); }
+.reel-window.spinning span { animation: slotSpin 0.1s linear infinite;  }
 .reel-window.win-glow { border-color: #34d399; box-shadow: 0 0 18px rgba(16,185,129,0.6); }
 @keyframes slotSpin { 0% { transform: translateY(-22px); } 100% { transform: translateY(22px); } }
 .paytable { display: flex; justify-content: space-around; margin-top: 10px; font-size: 11px; color: var(--muted); flex-wrap: wrap; gap: 4px; }
@@ -547,3 +549,288 @@ body.app-booting .balance-box {
   pointer-events: none;
   opacity: 0.72;
 }
+/* ==================== v4.0 SVG ICONS, RULES, SUGAR RUSH, CHICKEN ROAD, STAFF ==================== */
+.ico-svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  shape-rendering: geometricPrecision;
+}
+.game-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin-bottom: 6px;
+}
+.game-icon .ico-svg {
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
+}
+.brand .ico-svg { margin-right: 2px; }
+.nav-btn .ico { display: flex; align-items: center; justify-content: center; height: 22px; }
+.cat-btn { display: inline-flex; align-items: center; gap: 5px; }
+.search-ico { display: flex; align-items: center; color: var(--muted); }
+.game-header-right { display: flex; align-items: center; gap: 6px; }
+
+.rules-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 9px; border-radius: 9px;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.rules-btn:active { transform: scale(0.96); }
+
+.rules-modal-card {
+  text-align: left;
+  max-height: 82vh;
+  overflow-y: auto;
+}
+.rules-head {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+}
+.rules-head h2 { margin: 0; font-size: 17px; flex: 1; }
+.rules-rtp {
+  font-size: 10.5px; font-weight: 900; padding: 3px 8px; border-radius: 8px;
+  background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.rules-list {
+  list-style: none; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;
+}
+.rules-list li {
+  font-size: 12.5px; color: #cbd5e1; line-height: 1.45;
+  padding: 8px 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+}
+.rules-list li strong { color: var(--gold); }
+
+/* --- 1. SUGAR RUSH 7x7 SLOTS --- */
+.sr-board {
+  background: linear-gradient(180deg, #2a123d 0%, #140921 100%);
+  border: 2px solid rgba(244, 114, 182, 0.5);
+  border-radius: 18px;
+  padding: 10px 8px 10px;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65), 0 0 24px rgba(236, 72, 153, 0.16);
+}
+.sr-hud {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 8px; padding: 0 4px; font-size: 11px; font-weight: 800; color: #f9a8d4;
+}
+.sr-cascade-pill {
+  background: rgba(244, 114, 182, 0.18); border: 1px solid rgba(244, 114, 182, 0.45);
+  color: #fde047; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 900;
+}
+.sr-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.sr-cell {
+  aspect-ratio: 1;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
+}
+.sr-cell .candy-svg {
+  width: 78%; height: 78%;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.sr-cell.marked {
+  background: rgba(244, 114, 182, 0.18);
+  border-color: rgba(244, 114, 182, 0.5);
+}
+.sr-cell.has-mult {
+  background: radial-gradient(circle, rgba(245, 185, 66, 0.34), rgba(168, 85, 247, 0.28));
+  border-color: #fde047;
+  box-shadow: inset 0 0 10px rgba(253, 224, 71, 0.35);
+}
+.sr-cell.win-pop {
+  transform: scale(1.1);
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.32);
+  z-index: 2;
+}
+.sr-cell.exploding .candy-svg {
+  transform: scale(0.15);
+  opacity: 0;
+}
+.sr-cell.tumble-in .candy-svg {
+  animation: srDrop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes srDrop {
+  from { transform: translateY(-22px) scale(0.85); opacity: 0.35; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.sr-spot-badge {
+  position: absolute; bottom: 1px; right: 2px;
+  font-size: 8.5px; font-weight: 900; line-height: 1;
+  padding: 1.5px 3px; border-radius: 4px;
+  background: rgba(7, 10, 18, 0.85); color: #fde047;
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  pointer-events: none;
+}
+
+/* --- 21. CHICKEN ROAD --- */
+.cr-road-wrap {
+  background: linear-gradient(180deg, #1b2232 0%, #111827 100%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 10px;
+  margin: 10px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.cr-road {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: max-content;
+  padding: 4px 2px;
+}
+.cr-lane {
+  width: 68px;
+  min-height: 118px;
+  border-radius: 12px;
+  background: #1f2937;
+  border: 1.5px dashed rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 4px;
+  position: relative;
+  transition: transform 0.2s, border-color 0.2s, background 0.2s;
+}
+.cr-lane.start-lane {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.22), rgba(6, 78, 59, 0.32));
+  border-style: solid;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.cr-lane.passed {
+  background: rgba(16, 185, 129, 0.18);
+  border-style: solid;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.cr-lane.current {
+  background: radial-gradient(circle at 50% 45%, rgba(245, 185, 66, 0.26), rgba(31, 41, 55, 0.95));
+  border-style: solid;
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(245, 185, 66, 0.28);
+  transform: translateY(-2px);
+}
+.cr-lane.crashed {
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.42), rgba(127, 29, 29, 0.55));
+  border-style: solid;
+  border-color: #ef4444;
+  animation: shake 0.35s ease;
+}
+.cr-lane.next-target {
+  border-color: rgba(245, 185, 66, 0.55);
+}
+.cr-step-num {
+  font-size: 9.5px; font-weight: 800; color: var(--muted); text-transform: uppercase;
+}
+.cr-manhole {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  display: flex; align-items: center; justify-content: center;
+}
+.cr-lane.current .cr-manhole {
+  border-color: var(--gold);
+  animation: popIn 0.24s ease;
+}
+.cr-lane.passed .cr-manhole {
+  border-color: #34d399;
+}
+.cr-mult {
+  font-size: 11px; font-weight: 900; color: var(--gold);
+  background: rgba(7, 10, 18, 0.65); padding: 2px 6px; border-radius: 6px;
+}
+.cr-lane.passed .cr-mult { color: #34d399; }
+
+/* --- ПЕРСОНАЛ (RBAC) --- */
+.perm-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0;
+}
+.perm-check {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 9px; border-radius: 10px;
+  background: var(--card-2); border: 1px solid var(--border);
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.perm-check input { width: auto; accent-color: var(--gold); }
+.staff-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.perm-pill {
+  font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+  background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35);
+}
+.perm-pill.owner {
+  background: rgba(245, 185, 66, 0.2); color: var(--gold); border-color: rgba(245, 185, 66, 0.45);
+}
+
+/* ==================== v4.1 ПАНЕЛЬ УПРАВЛЕНИЯ ГЛАВНОГО АДМИНА ==================== */
+.owner-card {
+  border-color: rgba(245, 185, 66, 0.45);
+  box-shadow: 0 0 22px rgba(245, 185, 66, 0.1);
+}
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+}
+.setting-row:last-of-type { border-bottom: none; }
+.setting-info { flex: 1; min-width: 0; }
+.setting-info strong { font-size: 13px; display: block; }
+.setting-info small { font-size: 10.5px; color: var(--muted); display: block; margin-top: 2px; }
+.setting-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.setting-controls input[type="number"] { width: 88px; padding: 7px 8px; font-size: 13px; text-align: right; }
+
+.switch {
+  position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: rgba(148, 163, 184, 0.28); border-radius: 999px; transition: 0.2s;
+  border: 1px solid var(--border);
+}
+.switch-slider:before {
+  content: ""; position: absolute; height: 18px; width: 18px; left: 2px; bottom: 2px;
+  background: #f8fafc; border-radius: 50%; transition: 0.2s;
+}
+.switch input:checked + .switch-slider {
+  background: rgba(16, 185, 129, 0.45); border-color: #34d399;
+}
+.switch input:checked + .switch-slider:before {
+  transform: translateX(18px); background: #34d399;
+}
+.switch.danger-sw input:checked + .switch-slider {
+  background: rgba(239, 68, 68, 0.45); border-color: #ef4444;
+}
+.switch.danger-sw input:checked + .switch-slider:before {
+  background: #f87171;
+}
+
+.audit-scroll {
+  max-height: 340px; overflow-y: auto; padding-right: 2px;
+}
+.audit-item {
+  padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px;
+}
+.audit-item:last-child { border-bottom: none; }
+.audit-top {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px;
+}
+.audit-badge {
+  font-size: 9.5px; font-weight: 900; padding: 2px 6px; border-radius: 6px; text-transform: uppercase;
+  background: rgba(59, 130, 246, 0.2); color: #93c5fd;
+}
+.audit-badge.ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.audit-badge.warn { background: rgba(245, 185, 66, 0.2); color: var(--gold); }
+.audit-badge.bad { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.audit-meta { font-size: 10.5px; color: var(--muted); }
+.audit-details { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; word-break: break-word; }

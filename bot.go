@@ -124,7 +124,10 @@ func (s *Server) tgSendMessage(chatID int64, text, parseMode string, replyMarkup
 }
 
 func (s *Server) notifyAdminWithdrawal(wdID, userID int64, username string, amountCents int64, details string) {
-	if s.cfg.AdminID == 0 {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	recipients := s.getWithdrawalNotifiers(ctx)
+	cancel()
+	if len(recipients) == 0 {
 		return
 	}
 	text := fmt.Sprintf(
@@ -137,7 +140,9 @@ func (s *Server) notifyAdminWithdrawal(wdID, userID int64, username string, amou
 			{"text": "❌ Отклонить", "callback_data": fmt.Sprintf("wd_no:%d", wdID)},
 		}},
 	}
-	s.tgSendMessage(s.cfg.AdminID, text, "", markup)
+	for _, chatID := range recipients {
+		s.tgSendMessage(chatID, text, "", markup)
+	}
 }
 
 func (s *Server) createStarsInvoiceLink(ctx context.Context, userID int64, stars int) (string, error) {
@@ -399,7 +404,7 @@ func (s *Server) handleBotMessage(ctx context.Context, msg *tgMessage) {
 		welcome := fmt.Sprintf(
 			"👑 <b>Добро пожаловать в T CASINO, %s!</b>\n\n"+
 				"<blockquote>"+
-				"🎰 <b>20 топовых игр</b> — Краш, Плинко, Мины, Башня, Блэкджек 21, Европейская рулетка, Кейсы и др.\n"+
+				"🎰 <b>21 топовая игра</b> — Chicken Road, Sugar Rush, Краш, Плинко, Мины, Башня, Блэкджек 21, Рулетка и др.\n"+
 				"🎁 <b>Демо-счёт на $10 000</b> — тестируй стратегии бесплатно.\n"+
 				"⭐ <b>Курс пополнения:</b> 100 Stars = $1.00 (мгновенно).\n"+
 				"💸 <b>Быстрый вывод</b> — от $1.00 на карту, TON или USDT."+
@@ -410,7 +415,7 @@ func (s *Server) handleBotMessage(ctx context.Context, msg *tgMessage) {
 		s.tgSendMessage(msg.Chat.ID, welcome, "HTML", s.mainMenuKB())
 
 	case "/users":
-		if s.cfg.AdminID == 0 || msg.From.ID != s.cfg.AdminID {
+		if !s.hasPermission(ctx, msg.From.ID, "view_stats") {
 			return
 		}
 		var totalCnt, totalBal int64
@@ -530,7 +535,7 @@ func (s *Server) handleCallbackQuery(ctx context.Context, cb *tgCallbackQuery) {
 	}
 
 	if strings.HasPrefix(data, "wd_ok:") || strings.HasPrefix(data, "wd_no:") {
-		if s.cfg.AdminID == 0 || cb.From.ID != s.cfg.AdminID {
+		if !s.hasPermission(ctx, cb.From.ID, "manage_withdrawals") {
 			s.answerCallback(ctx, cb.ID, "Нет доступа", true)
 			return
 		}
@@ -567,6 +572,18 @@ func (s *Server) handleCallbackQuery(ctx context.Context, cb *tgCallbackQuery) {
 			}
 		}
 
+		actorName := cb.From.FirstName
+		if actorName == "" {
+			actorName = cb.From.Username
+		}
+		s.logStaffAction(
+			ctx,
+			cb.From.ID,
+			actorName,
+			"withdraw_"+action,
+			res.UserID,
+			fmt.Sprintf("Заявка #%d на $%.2f (через Telegram-бот)", res.WDID, res.USD),
+		)
 		s.runAsync(func() {
 			s.tgSendMessage(res.UserID, res.UserMsg, "", nil)
 		})

@@ -10,27 +10,183 @@ if (tg) {
 }
 
 const GAMES = [
-  { id: "crash", icon: "🚀", name: "Краш", desc: "Живой полёт и кэшаут", cat: "top", badge: "LIVE" },
-  { id: "mines", icon: "💣", name: "Мины", desc: "Авто-ход • показ бомб", cat: "top", badge: "TOP" },
-  { id: "plinko", icon: "⚪", name: "Плинко", desc: "Падающие шарики до 22x", cat: "top", badge: "NEW" },
-  { id: "roulette", icon: "🎡", name: "Рулетка", desc: "Европейская 0–36 • 34x", cat: "table", badge: "0–36" },
-  { id: "slots", icon: "🍒", name: "Слоты", desc: "3 барабана до 20x", cat: "top" },
-  { id: "tower", icon: "🏰", name: "Башня", desc: "8 этажей вверх", cat: "arcade", badge: "NEW" },
-  { id: "wheel", icon: "🎯", name: "Колесо Фортуны", desc: "12 секторов до 3x", cat: "arcade" },
-  { id: "blackjack", icon: "🂡", name: "Блэкджек 21", desc: "Обыграй дилера", cat: "table", badge: "NEW" },
-  { id: "dice", icon: "🎲", name: "Кости", desc: "Шанс 5–90%", cat: "arcade" },
-  { id: "coinflip", icon: "🪙", name: "Монетка", desc: "3D бросок • 1.90x", cat: "arcade" },
-  { id: "hilo", icon: "🃏", name: "Карты Hi-Lo", desc: "Выше или ниже с %", cat: "table" },
-  { id: "limbo", icon: "⚡", name: "Лимбо", desc: "Цель до 1000x", cat: "top", badge: "NEW" },
-  { id: "keno", icon: "🎱", name: "Кено", desc: "Угадай числа до 250x", cat: "arcade", badge: "NEW" },
-  { id: "cases", icon: "🎁", name: "Кейсы", desc: "Выбей до 10x", cat: "top", badge: "NEW" },
-  { id: "baccarat", icon: "💎", name: "Баккара", desc: "Игрок / Банкир / Ничья", cat: "table", badge: "NEW" },
-  { id: "thimbles", icon: "🥤", name: "Напёрстки", desc: "Найди шарик • 2.8x", cat: "arcade", badge: "NEW" },
-  { id: "rps", icon: "✊", name: "КНБ", desc: "Камень-Ножницы-Бумага", cat: "arcade", badge: "NEW" },
-  { id: "penalty", icon: "⚽", name: "Пенальти", desc: "Забей гол вратарю", cat: "arcade", badge: "NEW" },
-  { id: "scratch", icon: "🎫", name: "Скретч-карта", desc: "Сотри 3 одинаковых", cat: "arcade", badge: "NEW" },
-  { id: "dice7", icon: "🎯", name: "2 Кубика", desc: "Больше / Меньше 7", cat: "table", badge: "NEW" }
+  { id: "chicken", name: "Chicken Road", desc: "Перейди дорогу • до 240x", cat: "top", badge: "NEW" },
+  { id: "slots", name: "Sugar Rush", desc: "Кластеры 7×7 • споты до 128x", cat: "top", badge: "HIT" },
+  { id: "crash", name: "Краш", desc: "Живой полёт и быстрый кэшаут", cat: "top", badge: "LIVE" },
+  { id: "mines", name: "Мины", desc: "Авто-ход • показ бомб", cat: "top", badge: "TOP" },
+  { id: "plinko", name: "Плинко", desc: "Мульти-шарики до 22x", cat: "top" },
+  { id: "roulette", name: "Рулетка", desc: "Европейская 0–36 • 34x", cat: "table", badge: "0–36" },
+  { id: "tower", name: "Башня", desc: "8 этажей вверх", cat: "arcade" },
+  { id: "wheel", name: "Колесо Фортуны", desc: "12 секторов до 3x", cat: "arcade" },
+  { id: "blackjack", name: "Блэкджек 21", desc: "Обыграй дилера", cat: "table" },
+  { id: "dice", name: "Кости", desc: "Шанс 5–90%", cat: "arcade" },
+  { id: "coinflip", name: "Монетка", desc: "3D бросок • 1.90x", cat: "arcade" },
+  { id: "hilo", name: "Карты Hi-Lo", desc: "Выше или ниже с %", cat: "table" },
+  { id: "limbo", name: "Лимбо", desc: "Цель до 1000x", cat: "top" },
+  { id: "keno", name: "Кено", desc: "Угадай числа до 250x", cat: "arcade" },
+  { id: "cases", name: "Кейсы", desc: "Выбей до 10x", cat: "top" },
+  { id: "baccarat", name: "Баккара", desc: "Игрок / Банкир / Ничья", cat: "table" },
+  { id: "thimbles", name: "Напёрстки", desc: "Найди шарик • 2.8x", cat: "arcade" },
+  { id: "rps", name: "КНБ", desc: "Камень-Ножницы-Бумага", cat: "arcade" },
+  { id: "penalty", name: "Пенальти", desc: "Забей гол вратарю", cat: "arcade" },
+  { id: "scratch", name: "Скретч-карта", desc: "Сотри 3 одинаковых", cat: "arcade" },
+  { id: "dice7", name: "2 Кубика", desc: "Больше / Меньше 7", cat: "table" }
 ];
+
+const GAME_RULES = {
+  chicken: {
+    rtp: "RTP 94%",
+    steps: [
+      "<strong>Цель:</strong> проведите курицу через дорогу, шаг за шагом увеличивая множитель.",
+      "<strong>Сложность:</strong> Легко (10% риск, 15 полос, до 4.57x), Средне (20%, 12 полос, до 13.68x), Хард (33%, 10 полос, до 54.22x), Экстрим (50%, 8 полос, до 240.64x).",
+      "<strong>Вывод:</strong> нажмите «Забрать» после любого пройденного шага, пока не выехала машина."
+    ]
+  },
+  slots: {
+    rtp: "RTP 94.8%",
+    steps: [
+      "<strong>Кластеры 7×7:</strong> 5 или более одинаковых конфет, соприкасающихся по вертикали/горизонтали, образуют выигрышный кластер.",
+      "<strong>Каскады (Tumble):</strong> выигрышные конфеты взрываются, а сверху падают новые в том же спине.",
+      "<strong>Множители на клетках:</strong> первый взрыв помечает клетку, второй активирует <b>2x</b>, каждый следующий удваивает до <b>128x</b>. Множители под кластером суммируются!"
+    ]
+  },
+  crash: {
+    rtp: "RTP 94%",
+    steps: [
+      "<strong>Полёт:</strong> после старта множитель растёт экспоненциально от 1.00x до случайной точки краша (до 1000x).",
+      "<strong>Кэшаут:</strong> успейте нажать «Забрать» до взрыва ракеты или задайте авто-вывод (от 1.05x).",
+      "<strong>Мгновенная фиксация:</strong> сервер фиксирует множитель в момент поступления вашего клика без задержек БД."
+    ]
+  },
+  mines: {
+    rtp: "RTP 94%",
+    steps: [
+      "<strong>Поле 5×5:</strong> выберите от 1 до 24 мин и открывайте безопасные клетки с кристаллами.",
+      "<strong>Множитель:</strong> растёт с каждым кристаллом; чем больше мин, тем выше выплата за шаг.",
+      "<strong>Авто-ход и вывод:</strong> можно открывать случайную клетку кнопкой «Авто» и забрать выигрыш в любой момент."
+    ]
+  },
+  plinko: {
+    rtp: "RTP 92–93%",
+    steps: [
+      "<strong>Пирамида 8 рядов:</strong> шарик отскакивает влево/вправо на каждом пине и падает в одну из 9 лунок.",
+      "<strong>Риски:</strong> Низкий (до 4x), Средний (до 10x), Высокий (до 22x).",
+      "<strong>Мульти-бросок:</strong> можно запускать от 1 до 50 шариков за раз и докидывать новые прямо в полёте."
+    ]
+  },
+  roulette: {
+    rtp: "RTP 91.9–94.9%",
+    steps: [
+      "<strong>Европейское колесо:</strong> 37 секторов — числа 1–36 (красные/чёрные) и зелёный Зеро (0).",
+      "<strong>Выплаты:</strong> Красное/Чёрное/Чёт/Нечет/1–18/19–36 — <b>1.95x</b>; Дюжины (1–12, 13–24, 25–36) — <b>2.85x</b>; Зеро или точное число — <b>34x</b>."
+    ]
+  },
+  tower: {
+    rtp: "RTP 94%",
+    steps: [
+      "<strong>8 этажей:</strong> на каждом этаже выберите безопасную ячейку без ловушки.",
+      "<strong>Сложность:</strong> Легко (4 колонки, 1 ловушка), Средне (3 колонки, 1 ловушка), Хард (3 колонки, 2 ловушки).",
+      "<strong>Кэшаут:</strong> заберите выигрыш после любого пройденного этажа или дойдите до вершины."
+    ]
+  },
+  wheel: {
+    rtp: "RTP 93.3%",
+    steps: [
+      "<strong>12 секторов:</strong> вращайте колесо и получайте множитель сектора, на который укажет стрелка.",
+      "<strong>Множители:</strong> 0x, 0.5x, 1.2x, 1.5x, 2x, 2.5x и главный сектор <b>3.0x</b>."
+    ]
+  },
+  blackjack: {
+    rtp: "RTP ~96%",
+    steps: [
+      "<strong>Цель:</strong> набрать сумму карт ближе к 21, чем у дилера, не превысив 21.",
+      "<strong>Дилер:</strong> добирает карты до 17 очков включительно.",
+      "<strong>Выплаты:</strong> натуральный Блэкджек (21 с 2 карт) — <b>2.4x</b>, обычная победа — <b>1.95x</b>, ничья — возврат ставки."
+    ]
+  },
+  dice: {
+    rtp: "RTP 93%",
+    steps: [
+      "<strong>Бросок 1–100:</strong> выберите направление «Меньше» или «Больше» и сдвиньте ползунок (шанс от 5% до 90%).",
+      "<strong>Множитель:</strong> рассчитывается автоматически как 93 / шанс%."
+    ]
+  },
+  coinflip: {
+    rtp: "RTP 95%",
+    steps: [
+      "<strong>50 на 50:</strong> выберите Орёл или Решка и подбросьте монету.",
+      "<strong>Выплата:</strong> при угадывании стороны вы получаете <b>1.90x</b>."
+    ]
+  },
+  hilo: {
+    rtp: "RTP ~90%",
+    steps: [
+      "<strong>Угадай следующую карту:</strong> выберите, будет ли следующая карта выше или ниже текущей (2 → Туз).",
+      "<strong>Важно:</strong> выпадение равной карты считается проигрышем; коэффициент зависит от вероятности."
+    ]
+  },
+  limbo: {
+    rtp: "RTP 94%",
+    steps: [
+      "<strong>Целевой множитель:</strong> укажите цель от 1.05x до 1000x.",
+      "<strong>Победа:</strong> если выпавший результат больше или равен вашей цели — ставка умножается на цель."
+    ]
+  },
+  keno: {
+    rtp: "RTP 91–93.5%",
+    steps: [
+      "<strong>Поле 1–25:</strong> выберите от 1 до 8 чисел (или нажмите «Авто»).",
+      "<strong>Розыгрыш:</strong> сервер случайно выбирает 8 чисел; чем больше совпадений, тем выше множитель (до <b>250x</b>)."
+    ]
+  },
+  cases: {
+    rtp: "RTP 90.8%",
+    steps: [
+      "<strong>4 тира кейсов:</strong> Бронза ($1), Серебро ($5), Золото ($20), Королевский ($50).",
+      "<strong>Дроп:</strong> случайный предмет с множителем от 0.2x до мифического <b>10x</b>."
+    ]
+  },
+  baccarat: {
+    rtp: "RTP ~95%",
+    steps: [
+      "<strong>Классическая Баккара:</strong> ставка на Игрока (<b>1.95x</b>), Банкира (<b>1.90x</b>) или Ничью (<b>8x</b>).",
+      "<strong>Подсчёт:</strong> десятки и картинки = 0, Туз = 1; учитывается последняя цифра суммы (ближе к 9 побеждает)."
+    ]
+  },
+  thimbles: {
+    rtp: "RTP 93.3%",
+    steps: [
+      "<strong>3 стакана:</strong> выберите 1 шарик (<b>2.80x</b>) или 2 шарика (<b>1.40x</b>).",
+      "<strong>Победа:</strong> угадайте стакан, под которым спрятан золотой шарик."
+    ]
+  },
+  rps: {
+    rtp: "RTP 95%",
+    steps: [
+      "<strong>Камень-Ножницы-Бумага:</strong> выберите жест против бота.",
+      "<strong>Выплаты:</strong> победа — <b>1.85x</b>, ничья — возврат ставки (<b>1.0x</b>)."
+    ]
+  },
+  penalty: {
+    rtp: "RTP 92–93%",
+    steps: [
+      "<strong>5 зон ворот:</strong> выберите точку удара и сложность (Обычный — вратарь закрывает 2 зоны, <b>1.55x</b>; Сложный — 3 зоны, <b>2.30x</b>)."
+    ]
+  },
+  scratch: {
+    rtp: "RTP 91.7%",
+    steps: [
+      "<strong>Билет 3×3:</strong> купите билет и сотрите защитный слой (или нажмите «Стереть всё»).",
+      "<strong>Выигрыш:</strong> 3 одинаковых символа приносят от 1.2x до <b>10x</b>."
+    ]
+  },
+  dice7: {
+    rtp: "RTP 91.7%",
+    steps: [
+      "<strong>Бросок 2 кубиков:</strong> угадайте сумму — Меньше 7 (<b>2.20x</b>), Больше 7 (<b>2.20x</b>), Ровно 7 (<b>5.50x</b>) или Дубль (<b>5.50x</b>)."
+    ]
+  }
+};
 
 const WHEEL_SECTORS = [0, 1.5, 0, 2, 0.5, 0, 1.2, 0, 2.5, 0, 0.5, 3];
 const WHEEL_COLORS = ['#1e293b','#2563eb','#1e293b','#7c3aed','#475569','#1e293b','#10b981','#1e293b','#0284c7','#1e293b','#475569','#d97706'];
@@ -43,14 +199,22 @@ const PLINKO_BUCKETS = {
 };
 const CASE_PRICES = { bronze: 1, silver: 5, gold: 20, royal: 50 };
 const CASE_ITEMS = [
-  { label: "0.2x", mult: 0.2, weight: 400, rarity: "common", icon: "🪙" },
-  { label: "0.5x", mult: 0.5, weight: 260, rarity: "common", icon: "💵" },
-  { label: "1.0x", mult: 1.0, weight: 150, rarity: "uncommon", icon: "💰" },
-  { label: "1.5x", mult: 1.5, weight: 90, rarity: "rare", icon: "💍" },
-  { label: "2.5x", mult: 2.5, weight: 55, rarity: "epic", icon: "💎" },
-  { label: "5.0x", mult: 5.0, weight: 35, rarity: "legendary", icon: "👑" },
-  { label: "10.0x", mult: 10.0, weight: 10, rarity: "mythic", icon: "🏆" }
+  { label: "0.2x", mult: 0.2, weight: 400, rarity: "common", icon: "coin" },
+  { label: "0.5x", mult: 0.5, weight: 260, rarity: "common", icon: "cash" },
+  { label: "1.0x", mult: 1.0, weight: 150, rarity: "uncommon", icon: "bag" },
+  { label: "1.5x", mult: 1.5, weight: 90, rarity: "rare", icon: "ring" },
+  { label: "2.5x", mult: 2.5, weight: 55, rarity: "epic", icon: "diamond" },
+  { label: "5.0x", mult: 5.0, weight: 35, rarity: "legendary", icon: "crown" },
+  { label: "10.0x", mult: 10.0, weight: 10, rarity: "mythic", icon: "trophy" }
 ];
+const CASE_EMOJI_TO_SVG = { "🪙": "coin", "💵": "cash", "💰": "bag", "💍": "ring", "💎": "diamond", "👑": "crown", "🏆": "trophy" };
+const SCRATCH_SYM_TO_SVG = { "🍋": "lemon", "🍒": "cherry", "🔔": "bell", "💎": "diamond", "👑": "crown", "🍀": "clover" };
+const PERM_LABELS = {
+  view_stats: "Статистика",
+  manage_balance: "Балансы",
+  manage_withdrawals: "Выводы",
+  manage_staff: "Персонал"
+};
 const KENO_PAY = {
   1:{1:2.85}, 2:{1:0.5,2:7.4}, 3:{2:2.5,3:16.5}, 4:{2:1.5,3:4.5,4:25},
   5:{2:0.65,3:2.6,4:11.5,5:48}, 6:{2:0.25,3:1.75,4:5.8,5:23,6:90},
@@ -68,8 +232,15 @@ function saveJSON(key, val) {
 let state = {
   isDemo: false, demoBalance: 10000.00, realBalance: 0.00,
   userId: null, username: "Игрок", gamesPlayed: 0, totalWon: 0,
-  limits: { max_bet: 100, max_win: 1000 },
-  withdrawals: [], isAdmin: false, busy: false,
+  limits: {
+    max_bet: 100, max_win: 1000,
+    max_bet_enabled: true, max_win_enabled: true,
+    withdrawals_enabled: true, min_withdraw: 1,
+    max_pending_withdrawals: 2, maintenance_mode: false
+  },
+  ownerPin: "",
+  ownerAuditCache: [],
+  withdrawals: [], isAdmin: false, isOwner: false, permissions: [], busy: false,
   currentTab: "lobby", currentGame: null, currentCat: "all",
   pendingBalance: null,
   pendingOutcome: null,
@@ -77,6 +248,7 @@ let state = {
   activeCrash: null, demoCrash: null,
   activeTower: null, demoTower: null,
   activeBj: null, demoBj: null,
+  activeChicken: null, demoChicken: null,
   hiloCard: 7,
   demoHiloCard: Math.floor(Math.random() * 11) + 3,
   wheelRotation: 0, coinAngle: 0,
@@ -86,7 +258,8 @@ let state = {
   recentGames: loadJSON("tc_recent", []),
   gameHistory: {},
   sessionBets: loadJSON("tc_session_bets", []),
-  adminUsersCache: []
+  adminUsersCache: [],
+  adminStaffCache: []
 };
 
 // ==================== ЗВУКОВЫЕ ЭФФЕКТЫ (Web Audio API) ====================
@@ -145,8 +318,46 @@ function toggleSound() {
 function updateSoundUI() {
   const btn = document.getElementById("soundToggle");
   if (!btn) return;
-  btn.textContent = state.soundOn ? "🔊" : "🔇";
+  btn.innerHTML = icon(state.soundOn ? "soundOn" : "soundOff", 17);
   btn.classList.toggle("muted", !state.soundOn);
+}
+
+function hydrateStaticIcons() {
+  const bIco = document.getElementById("brandIcon");
+  if (bIco) bIco.innerHTML = icon("crown", 20);
+  const aIco = document.getElementById("ageModalIcon");
+  if (aIco) aIco.innerHTML = icon("crown", 42);
+  const sIco = document.getElementById("searchIcon");
+  if (sIco) sIco.innerHTML = icon("search", 15);
+  const asIco = document.getElementById("adminSearchIcon");
+  if (asIco) asIco.innerHTML = icon("search", 15);
+  document.querySelectorAll("[data-ico]").forEach(el => {
+    const name = el.getAttribute("data-ico");
+    const sz = parseInt(el.getAttribute("data-size") || "15", 10);
+    el.innerHTML = icon(name, sz);
+  });
+}
+
+function openGameRules() {
+  const gid = state.currentGame;
+  if (!gid) return;
+  const meta = GAMES.find(g => g.id === gid);
+  const rule = GAME_RULES[gid];
+  if (!meta || !rule) return;
+  document.getElementById("rulesIcon").innerHTML = icon(meta.id, 30);
+  document.getElementById("rulesTitle").textContent = meta.name;
+  document.getElementById("rulesRtp").textContent = rule.rtp;
+  const list = document.getElementById("rulesList");
+  const betLimStr = state.limits.max_bet_enabled !== false ? `$${state.limits.max_bet}` : "без лимита";
+  const winLimStr = state.limits.max_win_enabled !== false ? `$${state.limits.max_win}` : "без лимита";
+  list.innerHTML = rule.steps.map(s => `<li>${s}</li>`).join("") +
+    `<li><strong>Лимиты:</strong> макс. ставка ${betLimStr}, макс. выигрыш ${winLimStr}.</li>`;
+  document.getElementById("rulesModal")?.classList.add("open");
+  haptic("tap"); playSFX("tap");
+}
+
+function closeRulesModal() {
+  document.getElementById("rulesModal")?.classList.remove("open");
 }
 
 // ==================== ТОСТЫ И 18+ ====================
@@ -348,7 +559,7 @@ function recordSessionBet(gameId, bet, win, extra = "") {
   const meta = GAMES.find(g => g.id === gameId);
   const entry = {
     ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    game: meta ? `${meta.icon} ${meta.name}` : gameId,
+    game: meta ? meta.name : gameId,
     bet: Number(bet),
     win: Number(win),
     demo: state.isDemo,
@@ -433,7 +644,12 @@ function hasActiveSession(gameId) {
   if (gameId === "crash") return !!(state.isDemo ? state.demoCrash : state.activeCrash);
   if (gameId === "tower") return !!(state.isDemo ? state.demoTower : state.activeTower);
   if (gameId === "blackjack") return !!(state.isDemo ? state.demoBj : state.activeBj);
+  if (gameId === "chicken") return !!(state.isDemo ? state.demoChicken : state.activeChicken);
   return false;
+}
+
+function hasPerm(perm) {
+  return state.isOwner || (Array.isArray(state.permissions) && state.permissions.includes(perm));
 }
 
 function toggleFavorite(e, gameId) {
@@ -473,13 +689,13 @@ function renderGamesGrid() {
     const isFav = state.favorites.includes(g.id);
     const isActive = hasActiveSession(g.id);
     const badgeHtml = isActive
-      ? `<div class="game-badge live-session">▶ ИГРА</div>`
-      : (g.badge ? `<div class="game-badge ${g.badge==='LIVE'||g.badge==='TOP'?'hot':''}">${g.badge}</div>` : "");
+      ? `<div class="game-badge live-session">ИГРА</div>`
+      : (g.badge ? `<div class="game-badge ${g.badge==='LIVE'||g.badge==='TOP'||g.badge==='HIT'?'hot':''}">${g.badge}</div>` : "");
     return `
       <div class="game-card ${isActive ? 'has-active' : ''}" onclick="openGame('${g.id}')">
-        <button class="fav-btn ${isFav ? 'is-fav' : ''}" onclick="toggleFavorite(event, '${g.id}')" title="В избранное">${isFav ? '★' : '☆'}</button>
+        <button class="fav-btn ${isFav ? 'is-fav' : ''}" onclick="toggleFavorite(event, '${g.id}')" title="В избранное">${icon(isFav ? "starFill" : "star", 14)}</button>
         ${badgeHtml}
-        <div class="game-icon">${g.icon}</div>
+        <div class="game-icon">${icon(g.id, 38)}</div>
         <div class="game-name">${g.name}</div>
         <div class="game-desc">${g.desc}</div>
       </div>
@@ -503,13 +719,16 @@ async function loadProfile() {
     state.gamesPlayed = data.games_played;
     state.totalWon = data.total_won;
     if (data.hilo_card) state.hiloCard = data.hilo_card;
-    if (data.limits) state.limits = data.limits;
+    if (data.limits) state.limits = { ...state.limits, ...data.limits };
     state.activeMines = data.active_mines;
     state.activeCrash = data.active_crash;
     state.activeTower = data.active_tower;
     state.activeBj = data.active_blackjack;
+    state.activeChicken = data.active_chicken;
     state.withdrawals = data.withdrawals || [];
     state.isAdmin = !!data.is_admin;
+    state.isOwner = !!data.is_owner;
+    state.permissions = Array.isArray(data.permissions) ? data.permissions : [];
 
     document.getElementById("welcomeTitle").textContent = `Привет, ${state.username}!`;
     document.getElementById("welcomeAva").textContent = state.username.charAt(0).toUpperCase();
@@ -522,13 +741,26 @@ async function loadProfile() {
     renderSessionHistory();
     renderGamesGrid();
 
+    const admEl = document.getElementById("adminPanel");
     if (state.isAdmin) {
-      document.getElementById("adminPanel").style.display = "block";
-      if (!document.getElementById("adminTargetId").value) {
+      admEl.style.display = "block";
+      document.getElementById("admStatsSection").style.display = hasPerm("view_stats") ? "block" : "none";
+      document.getElementById("admUsersSection").style.display = hasPerm("view_stats") ? "block" : "none";
+      document.getElementById("admBalanceSection").style.display = hasPerm("manage_balance") ? "block" : "none";
+      document.getElementById("admWithdrawSection").style.display = hasPerm("manage_withdrawals") ? "block" : "none";
+      document.getElementById("admStaffSection").style.display = hasPerm("manage_staff") ? "block" : "none";
+      const ownSec = document.getElementById("ownerPanelSection");
+      if (ownSec) ownSec.style.display = state.isOwner ? "block" : "none";
+      if (hasPerm("manage_balance") && !document.getElementById("adminTargetId").value) {
         document.getElementById("adminTargetId").value = state.userId;
       }
       loadAdminOverview();
+      if (hasPerm("manage_staff")) loadAdminStaff();
+      if (state.isOwner && state.ownerPin) loadOwnerAudit();
+    } else if (admEl) {
+      admEl.style.display = "none";
     }
+    updateWalletUI();
     updateBalanceUI();
   } catch {
     state.isDemo = true;
@@ -563,11 +795,11 @@ async function loadLeaderboard() {
       box.innerHTML = '<div style="color:var(--muted);font-size:13px;">Пока нет сыгранных партий</div>';
       return;
     }
-    const medals = ["🥇", "🥈", "🥉"];
+    const medals = [icon("medalGold", 18), icon("medalSilver", 18), icon("medalBronze", 18)];
     box.innerHTML = data.leaders.map((u, i) => `
       <div class="row-item">
         <div>
-          <strong>${medals[i] || (i + 1) + "."} ${escHtml(u.username)}</strong>
+          <strong style="display:inline-flex;align-items:center;gap:5px;">${medals[i] || (i + 1) + "."} ${escHtml(u.username)}</strong>
           <div style="font-size:11px;color:var(--muted);">Игр: ${u.games_played}</div>
         </div>
         <div style="color:var(--gold);font-weight:900;">$${Number(u.total_won).toFixed(2)}</div>
@@ -612,36 +844,43 @@ async function loadAdminOverview() {
   try {
     const data = await apiFetch("/api/admin/overview");
     const s = data.stats;
-    document.getElementById("admUsersCount").textContent = s.users_count;
-    document.getElementById("admTotalBal").textContent = "$" + Number(s.total_balance).toFixed(0);
-    document.getElementById("admTotalGames").textContent = s.total_games;
-    document.getElementById("admWagered").textContent = "$" + Number(s.total_wagered).toFixed(2);
-    const pEl = document.getElementById("admProfit");
-    pEl.textContent = (s.house_profit >= 0 ? "+" : "") + "$" + Number(s.house_profit).toFixed(2);
-    pEl.className = "stat-val " + (s.house_profit >= 0 ? "green" : "red");
-    document.getElementById("admStars").textContent = `${s.total_stars} ⭐ ($${Number(s.total_deposited).toFixed(2)})`;
-    document.getElementById("admWithdrawn").textContent = `$${Number(s.total_withdrawn).toFixed(2)} / $${Number(s.pending_withdraw_sum).toFixed(2)}`;
-
-    const pBox = document.getElementById("adminPendingList");
-    if (!data.pending_withdrawals.length) {
-      pBox.innerHTML = '<div style="color:var(--muted);font-size:13px;">Нет ожидающих заявок</div>';
-    } else {
-      pBox.innerHTML = data.pending_withdrawals.map(w => `
-        <div class="row-item">
-          <div>
-            <strong>#${w.id} • $${Number(w.amount).toFixed(2)}</strong>
-            <div style="font-size:11px;color:var(--muted);">${escHtml(w.username)} (${w.user_id})<br>${escHtml(w.details)}</div>
-          </div>
-          <div style="display:flex;gap:5px;">
-            <button class="mini-btn ok" onclick="handleAdminWithdraw(${w.id}, 'approve')">✓</button>
-            <button class="mini-btn no" onclick="handleAdminWithdraw(${w.id}, 'reject')">✕</button>
-          </div>
-        </div>
-      `).join("");
+    if (s) {
+      document.getElementById("admUsersCount").textContent = s.users_count;
+      document.getElementById("admTotalBal").textContent = "$" + Number(s.total_balance).toFixed(0);
+      document.getElementById("admTotalGames").textContent = s.total_games;
+      document.getElementById("admWagered").textContent = "$" + Number(s.total_wagered).toFixed(2);
+      const pEl = document.getElementById("admProfit");
+      pEl.textContent = (s.house_profit >= 0 ? "+" : "") + "$" + Number(s.house_profit).toFixed(2);
+      pEl.className = "stat-val " + (s.house_profit >= 0 ? "green" : "red");
+      document.getElementById("admStars").textContent = `${s.total_stars} Stars ($${Number(s.total_deposited).toFixed(2)})`;
+      document.getElementById("admWithdrawn").textContent = `$${Number(s.total_withdrawn).toFixed(2)} / $${Number(s.pending_withdraw_sum).toFixed(2)}`;
     }
 
-    state.adminUsersCache = data.users || [];
-    renderAdminUsers();
+    if (hasPerm("manage_withdrawals")) {
+      const pBox = document.getElementById("adminPendingList");
+      const list = data.pending_withdrawals || [];
+      if (!list.length) {
+        pBox.innerHTML = '<div style="color:var(--muted);font-size:13px;">Нет ожидающих заявок</div>';
+      } else {
+        pBox.innerHTML = list.map(w => `
+          <div class="row-item">
+            <div>
+              <strong>#${w.id} • $${Number(w.amount).toFixed(2)}</strong>
+              <div style="font-size:11px;color:var(--muted);">${escHtml(w.username)} (${w.user_id})<br>${escHtml(w.details)}</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button class="mini-btn ok" onclick="handleAdminWithdraw(${w.id}, 'approve')">${icon("check", 14)}</button>
+              <button class="mini-btn no" onclick="handleAdminWithdraw(${w.id}, 'reject')">${icon("cross", 14)}</button>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    if (hasPerm("view_stats")) {
+      state.adminUsersCache = data.users || [];
+      renderAdminUsers();
+    }
   } catch {}
 }
 
@@ -680,14 +919,16 @@ function switchTab(tab) {
 }
 
 function betControlsHTML(btnText, fnName, onBetInput = "checkCapHint()") {
+  const maxBetTxt = state.limits.max_bet_enabled !== false ? `макс $${state.limits.max_bet}` : "без лимита";
+  const maxAttr = state.limits.max_bet_enabled !== false ? `max="${state.limits.max_bet}"` : "";
   return `
     <div class="bet-row">
       <div class="bet-label">
-        <span>Ставка ($) • макс $${state.limits.max_bet}</span>
+        <span>Ставка ($) • ${maxBetTxt}</span>
         <span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span>
       </div>
       <div class="bet-input-wrap">
-        <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" oninput="${onBetInput}" />
+        <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" oninput="${onBetInput}" />
         <button class="chip-btn" onclick="multBet(0.5);${onBetInput}">½</button>
         <button class="chip-btn" onclick="multBet(2);${onBetInput}">2x</button>
         <button class="chip-btn" onclick="setBetMax();${onBetInput}">MAX</button>
@@ -704,8 +945,8 @@ function updateCapWarning(mult) {
   const inp = document.getElementById("betInput");
   if (!el || !inp) return;
   const b = parseFloat(inp.value) || 0;
-  if (b > 0 && mult > 0 && b * mult > state.limits.max_win) {
-    el.textContent = `⚠️ Макс. выигрыш ограничен лимитом $${state.limits.max_win} (сейчас расчёт $${(b * mult).toFixed(0)})`;
+  if (state.limits.max_win_enabled !== false && b > 0 && mult > 0 && b * mult > state.limits.max_win) {
+    el.textContent = `Макс. выигрыш ограничен лимитом $${state.limits.max_win} (расчёт $${(b * mult).toFixed(0)})`;
     el.classList.add("show");
   } else {
     el.classList.remove("show");
@@ -727,8 +968,8 @@ function checkCapHint() {
     const betVal = parseFloat(document.getElementById("betInput")?.value) || 0;
     const el = document.getElementById("capWarn");
     if (el) {
-      if (betVal * cnt > state.limits.max_bet) {
-        el.textContent = `⚠️ Сумма (${cnt} × $${betVal.toFixed(2)} = $${(betVal * cnt).toFixed(2)}) превышает макс. ставку $${state.limits.max_bet}`;
+      if (state.limits.max_bet_enabled !== false && betVal * cnt > state.limits.max_bet) {
+        el.textContent = `Сумма (${cnt} × $${betVal.toFixed(2)} = $${(betVal * cnt).toFixed(2)}) превышает макс. ставку $${state.limits.max_bet}`;
         el.classList.add("show");
       } else {
         updateCapWarning(Math.max(...vals));
@@ -740,7 +981,7 @@ function checkCapHint() {
     const m = (t === "green" || t === "number") ? 34 : (t.startsWith("dozen") ? 2.85 : 1.95);
     updateCapWarning(m);
   } else if (g === "slots") {
-    updateCapWarning(20);
+    updateCapWarning(130);
   } else if (g === "keno") {
     const map = KENO_PAY[state.kenoPicks.length] || {};
     const maxM = Math.max(0, ...Object.values(map));
@@ -753,19 +994,20 @@ function checkCapHint() {
 function multBet(k) {
   const inp = document.getElementById("betInput");
   if (!inp || inp.disabled) return;
-  const val = Math.min(state.limits.max_bet, Math.max(0.1, Math.round((parseFloat(inp.value || 1) * k) * 100) / 100));
-  inp.value = val;
+  const raw = Math.max(0.1, Math.round((parseFloat(inp.value || 1) * k) * 100) / 100);
+  inp.value = state.limits.max_bet_enabled !== false ? Math.min(state.limits.max_bet, raw) : Math.min(Math.max(0.1, getBal()), raw);
 }
 function setBetMax() {
   const inp = document.getElementById("betInput");
   if (!inp || inp.disabled) return;
-  inp.value = Math.min(state.limits.max_bet, Math.max(0.1, Math.floor(getBal() * 100) / 100));
+  const balFloor = Math.max(0.1, Math.floor(getBal() * 100) / 100);
+  inp.value = state.limits.max_bet_enabled !== false ? Math.min(state.limits.max_bet, balFloor) : balFloor;
 }
 
 function getBet() {
   const b = parseFloat(document.getElementById("betInput").value);
   if (isNaN(b) || b <= 0) throw new Error("Введите корректную ставку");
-  if (b > state.limits.max_bet) throw new Error(`Максимальная ставка — $${state.limits.max_bet}`);
+  if (state.limits.max_bet_enabled !== false && b > state.limits.max_bet) throw new Error(`Максимальная ставка — $${state.limits.max_bet}`);
   if (b > getBal()) throw new Error("Недостаточно средств на балансе");
   return Math.round(b * 100) / 100;
 }
@@ -776,7 +1018,8 @@ function setBtnDisabled(id, dis) {
 }
 
 function capDemoWin(w) {
-  return Math.min(Math.round(w * 100) / 100, state.limits.max_win);
+  const rounded = Math.round(w * 100) / 100;
+  return state.limits.max_win_enabled !== false ? Math.min(rounded, state.limits.max_win) : rounded;
 }
 
 // ==================== ОТКРЫТИЕ ВСЕХ 20 ИГР ====================
@@ -794,25 +1037,55 @@ function openGame(game) {
 
   const box = document.getElementById("gameContainer");
   const meta = GAMES.find(g => g.id === game);
-  document.getElementById("activeGameTitle").textContent = meta ? `${meta.icon} ${meta.name}` : game;
+  document.getElementById("activeGameTitle").innerHTML = meta ? `${icon(meta.id, 22)} <span>${escHtml(meta.name)}</span>` : escHtml(game);
   updateBalanceUI();
 
   const histHtml = `<div class="history-strip" id="gameHistStrip"></div>`;
+  const maxBetTxt = state.limits.max_bet_enabled !== false ? `макс $${state.limits.max_bet}` : "без лимита";
+  const maxAttr = state.limits.max_bet_enabled !== false ? `max="${state.limits.max_bet}"` : "";
+  const maxWinTxt = state.limits.max_win_enabled !== false ? `$${state.limits.max_win}` : "без лимита";
 
   if (game === "slots") {
     box.innerHTML = `
       ${histHtml}
-      <div class="slot-machine">
-        <div class="reels">
-          <div class="reel-window" id="rw0"><span id="r0">🍒</span></div>
-          <div class="reel-window" id="rw1"><span id="r1">💎</span></div>
-          <div class="reel-window" id="rw2"><span id="r2">7️⃣</span></div>
+      <div class="sr-board">
+        <div class="sr-hud">
+          <span>Кластеры от 5 конфет • споты до 128x</span>
+          <span class="sr-cascade-pill" id="srCascadeLbl">Готов</span>
         </div>
-        <div class="paytable"><span>7️⃣7️⃣7️⃣ <b>20x</b></span><span>💎💎💎 <b>12x</b></span><span>3 в ряд <b>6x</b></span><span>Пара <b>1.55x</b></span></div>
+        <div class="sr-grid" id="srGrid"></div>
       </div>
-      ${betControlsHTML("Крутить слоты", "playSlots")}
+      ${betControlsHTML("Крутить Sugar Rush", "playSlots")}
     `;
     renderGameHistory("slots");
+    initSugarRushBoard();
+  } else if (game === "chicken") {
+    window._chickenDiff = window._chickenDiff || "medium";
+    box.innerHTML = `
+      <div class="choice-group">
+        <button class="choice-btn ${window._chickenDiff==='easy'?'selected':''}" id="cd-easy" onclick="setChickenDiff('easy')">Легко<br><small>10% риск</small></button>
+        <button class="choice-btn ${window._chickenDiff==='medium'?'selected':''}" id="cd-medium" onclick="setChickenDiff('medium')">Средне<br><small>20% риск</small></button>
+        <button class="choice-btn ${window._chickenDiff==='hard'?'selected':''}" id="cd-hard" onclick="setChickenDiff('hard')">Хард<br><small>33% риск</small></button>
+        <button class="choice-btn ${window._chickenDiff==='daredevil'?'selected':''}" id="cd-daredevil" onclick="setChickenDiff('daredevil')">Экстрим<br><small>50% риск</small></button>
+      </div>
+      <div class="bet-label"><span>Полоса: <b id="chickenStepLbl">0 / 12</b></span><span id="chickenMultLbl" style="color:var(--gold);">1.00x</span></div>
+      <div class="cr-road-wrap" id="chickenRoadWrap"><div class="cr-road" id="chickenRoad"></div></div>
+      <div class="bet-row">
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-input-wrap">
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
+          <button class="chip-btn" onclick="multBet(0.5)">½</button>
+          <button class="chip-btn" onclick="multBet(2)">2x</button>
+          <button class="chip-btn" onclick="setBetMax()">MAX</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="chickenMainBtn" class="action-btn" onclick="startOrCashoutChicken()">Начать забег</button>
+        <button id="chickenStepBtn" class="action-btn primary" style="display:none;" onclick="stepChicken()">Вперёд →</button>
+      </div>
+      <div id="gameResult" class="result-banner"></div>
+    `;
+    restoreChickenUI();
   } else if (game === "mines") {
     let cells = "";
     for (let i = 0; i < 25; i++) cells += `<div class="mine-cell" id="mc-${i}" onclick="clickMine(${i})"></div>`;
@@ -828,9 +1101,9 @@ function openGame(game) {
       </div>
       <div class="mines-grid">${cells}</div>
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($) • макс $${state.limits.max_bet}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
         <div class="bet-input-wrap">
-          <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" />
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
           <button class="chip-btn" onclick="multBet(2)">2x</button>
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
@@ -838,7 +1111,7 @@ function openGame(game) {
       </div>
       <div class="btn-row">
         <button id="minesMainBtn" class="action-btn" onclick="startOrCashoutMines()">Начать игру</button>
-        <button id="minesAutoBtn" class="action-btn primary" style="display:none;max-width:44%;" onclick="clickMine(-1)">🎲 Авто</button>
+        <button id="minesAutoBtn" class="action-btn primary" style="display:none;max-width:44%;" onclick="clickMine(-1)">Авто</button>
       </div>
       <div id="gameResult" class="result-banner"></div>
     `;
@@ -870,13 +1143,13 @@ function openGame(game) {
       ${histHtml}
       <div class="coin-stage">
         <div class="coin-3d" id="coin3d">
-          <div class="coin-face coin-front">🦅<small>Орёл</small></div>
-          <div class="coin-face coin-back">👑<small>Решка</small></div>
+          <div class="coin-face coin-front">${icon("eagle", 42)}<small>Орёл</small></div>
+          <div class="coin-face coin-back">${icon("crown", 42)}<small>Решка</small></div>
         </div>
       </div>
       <div class="choice-group">
-        <button class="choice-btn selected" id="cfHeads" onclick="setCoin('heads')">🦅 Орёл (1.90x)</button>
-        <button class="choice-btn" id="cfTails" onclick="setCoin('tails')">👑 Решка (1.90x)</button>
+        <button class="choice-btn selected" id="cfHeads" onclick="setCoin('heads')">Орёл (1.90x)</button>
+        <button class="choice-btn" id="cfTails" onclick="setCoin('tails')">Решка (1.90x)</button>
       </div>
       ${betControlsHTML("Подбросить монету", "playCoinflip")}
     `;
@@ -891,18 +1164,18 @@ function openGame(game) {
           <div class="crash-sub" id="crashSub">Готов к запуску</div>
         </div>
       </div>
-      <div class="bet-label"><span>Авто-вывод (0 = ручной вывод)</span><span>Лимит: $${state.limits.max_win}</span></div>
+      <div class="bet-label"><span>Авто-вывод (0 = ручной вывод)</span><span>Лимит: ${maxWinTxt}</span></div>
       <input type="number" id="crashAuto" value="0" min="0" max="1000" step="0.1" placeholder="0 (отключён)" />
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($)</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
         <div class="bet-input-wrap">
-          <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" />
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
           <button class="chip-btn" onclick="multBet(2)">2x</button>
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
         </div>
       </div>
-      <button id="crashBtn" class="action-btn" onclick="crashAction()">🚀 Запустить ракету</button>
+      <button id="crashBtn" class="action-btn" onclick="crashAction()">Запустить ракету</button>
       <div id="gameResult" class="result-banner"></div>
     `;
     renderGameHistory("crash");
@@ -982,7 +1255,7 @@ function openGame(game) {
       </div>
       <div class="plinko-wrap">
         <div class="plinko-hud">
-          <span class="pill-live" id="plinkoInFlight">⚪ В полёте: 0</span>
+          <span class="pill-live" id="plinkoInFlight">В полёте: 0</span>
           <span id="plinkoLastHit">Добавляй шарики прямо в полёте</span>
         </div>
         <canvas id="plinkoCanvas" width="440" height="240"></canvas>
@@ -999,7 +1272,7 @@ function openGame(game) {
           <button class="chip-btn ${window._plinkoBalls===20?'active':''}" id="pb-cnt-20" onclick="setPlinkoBalls(20)">20</button>
         </div>
       </div>
-      ${betControlsHTML("⚪ Бросить шарик ($1.00)", "playPlinko", "checkCapHint()")}
+      ${betControlsHTML("Бросить шарик ($1.00)", "playPlinko", "checkCapHint()")}
     `;
     renderGameHistory("plinko");
     initPlinkoBoard();
@@ -1015,9 +1288,9 @@ function openGame(game) {
       <div class="bet-label"><span>Этаж: <b id="towerFloorLbl">0 / 8</b></span><span id="towerMultLbl" style="color:var(--gold);">1.00x</span></div>
       <div class="tower-grid" id="towerGrid"></div>
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($)</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
         <div class="bet-input-wrap">
-          <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" />
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
           <button class="chip-btn" onclick="multBet(2)">2x</button>
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
@@ -1025,7 +1298,7 @@ function openGame(game) {
       </div>
       <div class="btn-row">
         <button id="towerMainBtn" class="action-btn" onclick="startOrCashoutTower()">Начать подъём</button>
-        <button id="towerAutoBtn" class="action-btn primary" style="display:none;max-width:42%;" onclick="climbTower(-1)">🎲 Авто</button>
+        <button id="towerAutoBtn" class="action-btn primary" style="display:none;max-width:42%;" onclick="climbTower(-1)">Авто</button>
       </div>
       <div id="gameResult" class="result-banner"></div>
     `;
@@ -1048,7 +1321,7 @@ function openGame(game) {
       <div class="bet-label">
         <span>Выберите 1–8 чисел (<b id="kenoCount">4</b>/8)</span>
         <div style="display:flex;gap:5px;">
-          <button class="chip-btn" style="padding:3px 8px;" onclick="randomKeno()">🎲 Авто</button>
+          <button class="chip-btn" style="padding:3px 8px;" onclick="randomKeno()">Авто</button>
           <button class="chip-btn" style="padding:3px 8px;" onclick="clearKeno()">✕ Сброс</button>
         </div>
       </div>
@@ -1061,17 +1334,17 @@ function openGame(game) {
     window._caseTier = "bronze";
     box.innerHTML = `
       <div class="choice-group">
-        <button class="choice-btn selected" id="ct-bronze" onclick="setCaseTier('bronze')">🥉 $1</button>
-        <button class="choice-btn" id="ct-silver" onclick="setCaseTier('silver')">🥈 $5</button>
-        <button class="choice-btn" id="ct-gold" onclick="setCaseTier('gold')">🥇 $20</button>
-        <button class="choice-btn" id="ct-royal" onclick="setCaseTier('royal')">👑 $50</button>
+        <button class="choice-btn selected" id="ct-bronze" onclick="setCaseTier('bronze')">Бронза $1</button>
+        <button class="choice-btn" id="ct-silver" onclick="setCaseTier('silver')">Серебро $5</button>
+        <button class="choice-btn" id="ct-gold" onclick="setCaseTier('gold')">Золото $20</button>
+        <button class="choice-btn" id="ct-royal" onclick="setCaseTier('royal')">Роял $50</button>
       </div>
       <div class="case-strip-wrap">
         <div class="roul-pointer"></div>
         <div class="roul-strip" id="caseStrip"></div>
       </div>
       <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:6px;">Дроп: 0.2x • 0.5x • 1x • 1.5x • 2.5x • 5x • 10x</div>
-      <button id="playBtn" class="action-btn" onclick="playCase()">🎁 Открыть кейс ($1)</button>
+      <button id="playBtn" class="action-btn" onclick="playCase()">Открыть кейс ($1)</button>
       <div id="gameResult" class="result-banner"></div>
     `;
     initCaseStrip();
@@ -1084,9 +1357,9 @@ function openGame(game) {
         <div class="cards-row" id="bjPlayerCards"></div>
       </div>
       <div class="bet-row" id="bjBetWrap">
-        <div class="bet-label"><span>Ставка ($)</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
         <div class="bet-input-wrap">
-          <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" />
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
           <button class="chip-btn" onclick="multBet(2)">2x</button>
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
@@ -1124,9 +1397,9 @@ function openGame(game) {
         <button class="choice-btn" id="tb-2" onclick="setThBalls(2)">2 шарика (1.40x)</button>
       </div>
       <div class="cups-row">
-        <button class="cup-btn" id="cup-0" onclick="setThCup(0)">🥤</button>
-        <button class="cup-btn selected" id="cup-1" onclick="setThCup(1)">🥤</button>
-        <button class="cup-btn" id="cup-2" onclick="setThCup(2)">🥤</button>
+        <button class="cup-btn" id="cup-0" onclick="setThCup(0)">${icon("cup", 36)}</button>
+        <button class="cup-btn selected" id="cup-1" onclick="setThCup(1)">${icon("cup", 36)}</button>
+        <button class="cup-btn" id="cup-2" onclick="setThCup(2)">${icon("cup", 36)}</button>
       </div>
       ${betControlsHTML("Открыть стакан", "playThimbles")}
     `;
@@ -1134,14 +1407,14 @@ function openGame(game) {
     window._rpsChoice = "rock";
     box.innerHTML = `
       <div style="display:flex;justify-content:space-around;align-items:center;font-size:44px;margin:14px 0;">
-        <div id="rpsYou">✊</div>
+        <div id="rpsYou">${icon("rock", 44)}</div>
         <div style="font-size:16px;font-weight:900;color:var(--muted);">VS</div>
-        <div id="rpsBot">❔</div>
+        <div id="rpsBot">${icon("help", 40)}</div>
       </div>
       <div class="choice-group">
-        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">✊ Камень</button>
-        <button class="choice-btn" id="rps-scissors" onclick="setRps('scissors')">✌️ Ножницы</button>
-        <button class="choice-btn" id="rps-paper" onclick="setRps('paper')">✋ Бумага</button>
+        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">Камень</button>
+        <button class="choice-btn" id="rps-scissors" onclick="setRps('scissors')">Ножницы</button>
+        <button class="choice-btn" id="rps-paper" onclick="setRps('paper')">Бумага</button>
       </div>
       ${betControlsHTML("Сыграть (1.85x)", "playRps")}
     `;
@@ -1157,7 +1430,7 @@ function openGame(game) {
         <div class="goal-zone" id="pz-2" onclick="setPenZone(2)">⬆️ Центр</div>
         <div class="goal-zone" id="pz-1" onclick="setPenZone(1)">↗️ Верх П</div>
         <div class="goal-zone" id="pz-3" onclick="setPenZone(3)">↙️ Низ Л</div>
-        <div style="display:flex;align-items:center;justify-content:center;font-size:28px;" id="penKeeper">🧤</div>
+        <div style="display:flex;align-items:center;justify-content:center;font-size:28px;" id="penKeeper">${icon("gloves", 30)}</div>
         <div class="goal-zone" id="pz-4" onclick="setPenZone(4)">↘️ Низ П</div>
       </div>
       ${betControlsHTML("Пробить пенальти", "playPenalty")}
@@ -1170,17 +1443,17 @@ function openGame(game) {
       <div style="font-size:11.5px;color:var(--muted);text-align:center;">Собери 3 одинаковых символа — до 10x!</div>
       <div class="scratch-grid">${cells}</div>
       <div class="bet-row">
-        <div class="bet-label"><span>Цена билета ($)</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Цена билета ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
         <div class="bet-input-wrap">
-          <input type="number" id="betInput" value="1" min="0.1" max="${state.limits.max_bet}" step="0.5" />
+          <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
           <button class="chip-btn" onclick="multBet(2)">2x</button>
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
         </div>
       </div>
       <div class="btn-row">
-        <button id="playBtn" class="action-btn" onclick="buyScratch()">🎫 Купить билет</button>
-        <button id="scratchAllBtn" class="action-btn primary" style="display:none;" onclick="scratchAll()">✨ Стереть всё</button>
+        <button id="playBtn" class="action-btn" onclick="buyScratch()">Купить билет</button>
+        <button id="scratchAllBtn" class="action-btn primary" style="display:none;" onclick="scratchAll()">Стереть всё</button>
       </div>
       <div id="gameResult" class="result-banner"></div>
     `;
@@ -1189,7 +1462,7 @@ function openGame(game) {
     box.innerHTML = `
       ${histHtml}
       <div style="display:flex;justify-content:center;gap:18px;font-size:48px;margin:12px 0;">
-        <span id="d7a">🎲</span><span id="d7b">🎲</span>
+        <span id="d7a">${dieSVG(3, 46)}</span><span id="d7b">${dieSVG(4, 46)}</span>
       </div>
       <div style="text-align:center;font-size:14px;font-weight:800;color:var(--gold);margin-bottom:8px;" id="d7Sum">Сумма: —</div>
       <div class="choice-group">
@@ -1205,7 +1478,134 @@ function openGame(game) {
   checkCapHint();
 }
 
-// ==================== 1. СЛОТЫ ====================
+// ==================== 1. SUGAR RUSH 7×7 СЛОТЫ ====================
+const SUGAR_CUM_W = [22, 42, 60, 74, 85, 94, 100];
+const SUGAR_BASE_PAY = [
+  [0.65, 0.90, 1.30, 1.85, 2.60, 4.20, 7.20, 15.0],
+  [0.80, 1.10, 1.60, 2.35, 3.40, 5.50, 9.80, 20.0],
+  [1.00, 1.40, 2.10, 3.00, 4.40, 7.20, 13.0, 28.0],
+  [1.30, 1.90, 2.75, 4.00, 6.00, 9.80, 18.0, 38.0],
+  [1.70, 2.50, 3.65, 5.50, 8.00, 13.5, 26.0, 58.0],
+  [2.35, 3.50, 5.20, 7.80, 11.7, 19.5, 39.0, 85.0],
+  [3.25, 5.00, 7.50, 11.5, 17.5, 29.0, 58.0, 130.0]
+];
+
+function drawSugarSymDemo() {
+  const r = Math.floor(Math.random() * 100);
+  for (let i = 0; i < SUGAR_CUM_W.length; i++) if (r < SUGAR_CUM_W[i]) return i;
+  return 0;
+}
+
+function sugarPayDemo(sym, size) {
+  const row = SUGAR_BASE_PAY[sym];
+  if (size <= 5) return row[0];
+  if (size === 6) return row[1];
+  if (size === 7) return row[2];
+  if (size === 8) return row[3];
+  if (size === 9) return row[4];
+  if (size <= 11) return row[5];
+  if (size <= 14) return row[6];
+  return row[7];
+}
+
+function simulateSugarDemo(bet, prevBal) {
+  const grid = Array.from({ length: 49 }, () => drawSugarSymDemo());
+  const initial_grid = [...grid];
+  const hits = new Array(49).fill(0);
+  const steps = [];
+  let totalMult = 0;
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+
+  for (let c = 0; c < 15; c++) {
+    const visited = new Array(49).fill(false);
+    const clusters = [];
+    const expSet = new Set();
+
+    for (let idx = 0; idx < 49; idx++) {
+      if (visited[idx]) continue;
+      const sym = grid[idx];
+      const stack = [idx];
+      visited[idx] = true;
+      const comp = [];
+      while (stack.length) {
+        const u = stack.pop();
+        comp.push(u);
+        const r = Math.floor(u / 7), col = u % 7;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr, nc = col + dc;
+          if (nr >= 0 && nr < 7 && nc >= 0 && nc < 7) {
+            const v = nr * 7 + nc;
+            if (!visited[v] && grid[v] === sym) { visited[v] = true; stack.push(v); }
+          }
+        }
+      }
+      if (comp.length >= 5) {
+        const base = sugarPayDemo(sym, comp.length);
+        let spotSum = 0;
+        for (const cell of comp) {
+          if (hits[cell] >= 2) spotSum += Math.min(128, 1 << (hits[cell] - 1));
+          expSet.add(cell);
+        }
+        const effMult = round2(spotSum > 0 ? base * spotSum : base);
+        clusters.push({ symbol: sym, cells: comp, mult: effMult, spot_x: spotSum });
+      }
+    }
+    if (!clusters.length) break;
+
+    let stepMult = 0;
+    for (const cl of clusters) stepMult += cl.mult;
+    totalMult = round2(totalMult + stepMult);
+
+    const exploded = Array.from(expSet).sort((a, b) => a - b);
+    for (const cell of exploded) hits[cell] = Math.min(8, hits[cell] + 1);
+
+    for (let col = 0; col < 7; col++) {
+      const kept = [];
+      for (let row = 0; row < 7; row++) {
+        const cell = row * 7 + col;
+        if (!expSet.has(cell)) kept.push(grid[cell]);
+      }
+      const missing = 7 - kept.length;
+      for (let row = 0; row < missing; row++) grid[row * 7 + col] = drawSugarSymDemo();
+      for (let i = 0; i < kept.length; i++) grid[(missing + i) * 7 + col] = kept[i];
+    }
+
+    const multipliers = hits.map(h => h === 0 ? 0 : (h === 1 ? 1 : Math.min(128, 1 << (h - 1))));
+    steps.push({
+      exploded,
+      clusters,
+      multipliers,
+      step_mult: round2(stepMult),
+      step_win: round2(bet * stepMult),
+      next_grid: [...grid]
+    });
+  }
+
+  const win = capDemoWin(bet * totalMult);
+  return { initial_grid, steps, multiplier: totalMult, win, balance: round2(prevBal - bet + win) };
+}
+
+function renderSugarGrid(grid, multSpots = null, animateTumble = false) {
+  const box = document.getElementById("srGrid");
+  if (!box) return;
+  let html = "";
+  for (let i = 0; i < 49; i++) {
+    const sp = multSpots ? multSpots[i] : 0;
+    const cls = ["sr-cell"];
+    if (sp === 1) cls.push("marked");
+    else if (sp >= 2) cls.push("has-mult");
+    if (animateTumble) cls.push("tumble-in");
+    const badge = sp >= 2 ? `<span class="sr-spot-badge">${sp}x</span>` : "";
+    html += `<div class="${cls.join(" ")}" id="sr-${i}">${candySVG(grid[i], 28)}${badge}</div>`;
+  }
+  box.innerHTML = html;
+}
+
+function initSugarRushBoard() {
+  const demoGrid = Array.from({ length: 49 }, () => drawSugarSymDemo());
+  renderSugarGrid(demoGrid, null, false);
+}
+
 async function playSlots() {
   if (state.busy) return;
   const reqTok = screenToken;
@@ -1216,25 +1616,21 @@ async function playSlots() {
     prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
     const gr = document.getElementById("gameResult");
     if (gr) gr.style.display = "none";
-    for (let i = 0; i < 3; i++) {
-      const w = document.getElementById(`rw${i}`);
-      w?.classList.remove("win-glow"); w?.classList.add("spinning");
-    }
+    const lbl = document.getElementById("srCascadeLbl");
+    if (lbl) lbl.textContent = "Вращение...";
 
     let data;
     if (state.isDemo) {
-      const syms = ["🍒", "🍋", "🍇", "🔔", "💎", "7️⃣"];
-      const reels = [0,1,2].map(() => syms[Math.floor(Math.random()*syms.length)]);
-      let mult = 0;
-      if (reels[0]===reels[1] && reels[1]===reels[2]) mult = reels[0]==="7️⃣"?20:(reels[0]==="💎"?12:6);
-      else if (reels[0]===reels[1] || reels[1]===reels[2] || reels[0]===reels[2]) mult = 1.55;
-      const win = capDemoWin(bet * mult);
-      data = { reels, multiplier: mult, win, balance: prev - bet + win };
+      data = simulateSugarDemo(bet, prev);
     } else {
       data = await apiFetch("/api/play/slots", { method: "POST", body: JSON.stringify({ bet }) });
     }
 
-    const extra = data.multiplier ? `${data.multiplier}x` : "";
+    const steps = Array.isArray(data.steps) ? data.steps : [];
+    const extra = steps.length
+      ? `${steps.length} каскад${steps.length === 1 ? "" : (steps.length < 5 ? "а" : "ов")} • ${data.multiplier}x`
+      : "Нет кластеров";
+
     if (reqTok !== screenToken) {
       applyBalance(data.balance);
       pushGameHistory("slots", data.multiplier ? `${data.multiplier}x` : "0x", data.win > bet ? "win" : "lose");
@@ -1244,42 +1640,66 @@ async function playSlots() {
 
     state.pendingBalance = data.balance;
     state.pendingOutcome = { gameId: "slots", bet, win: data.win, extra };
-    const syms = ["🍒", "🍋", "🍇", "🔔", "💎", "7️⃣"];
-    const tickId = safeInterval(() => {
-      for (let i = 0; i < 3; i++) {
-        if (document.getElementById(`rw${i}`)?.classList.contains("spinning")) {
-          const rEl = document.getElementById(`r${i}`);
-          if (rEl) rEl.textContent = syms[Math.floor(Math.random()*syms.length)];
-        }
-      }
-    }, 70);
 
-    [420, 760, 1100].forEach((ms, i) => {
+    renderSugarGrid(data.initial_grid, null, true);
+    playSFX("tick");
+
+    if (!steps.length) {
       safeTimeout(() => {
-        const w = document.getElementById(`rw${i}`);
-        if (!w) return;
-        w.classList.remove("spinning");
-        const rEl = document.getElementById(`r${i}`);
-        if (rEl) rEl.textContent = data.reels[i];
-        haptic("tap"); playSFX("tick");
-        if (i === 2) {
-          clearInterval(tickId); timers.intervals.delete(tickId);
-          if (data.win > bet) for (let k = 0; k < 3; k++) document.getElementById(`rw${k}`)?.classList.add("win-glow");
-          state.pendingBalance = null;
-          state.pendingOutcome = null;
-          applyBalance(data.balance);
-          pushGameHistory("slots", data.multiplier ? `${data.multiplier}x` : "0x", data.win > bet ? "win" : "lose");
-          showOutcome("gameResult", bet, data.win, extra, "slots");
-          state.busy = false; setBtnDisabled("playBtn", false);
-        }
-      }, ms);
-    });
+        if (lbl) lbl.textContent = "0x";
+        state.pendingBalance = null;
+        state.pendingOutcome = null;
+        applyBalance(data.balance);
+        pushGameHistory("slots", "0x", "lose");
+        showOutcome("gameResult", bet, 0, "Нет кластеров", "slots");
+        state.busy = false; setBtnDisabled("playBtn", false);
+      }, 340);
+      return;
+    }
+
+    let stepIdx = 0;
+    let runningMult = 0;
+    const playNextCascade = () => {
+      if (reqTok !== screenToken) return;
+      if (stepIdx >= steps.length) {
+        if (lbl) lbl.textContent = `Итого ${data.multiplier}x`;
+        state.pendingBalance = null;
+        state.pendingOutcome = null;
+        applyBalance(data.balance);
+        pushGameHistory("slots", `${data.multiplier}x`, data.win > bet ? "win" : "lose");
+        showOutcome("gameResult", bet, data.win, extra, "slots");
+        state.busy = false; setBtnDisabled("playBtn", false);
+        return;
+      }
+
+      const st = steps[stepIdx];
+      runningMult = round2(runningMult + st.step_mult);
+      if (lbl) lbl.textContent = `Каскад #${stepIdx + 1} • +${st.step_mult}x (${runningMult}x)`;
+
+      (st.exploded || []).forEach(c => {
+        document.getElementById(`sr-${c}`)?.classList.add("win-pop");
+      });
+      haptic("tap"); playSFX("win");
+
+      safeTimeout(() => {
+        (st.exploded || []).forEach(c => {
+          document.getElementById(`sr-${c}`)?.classList.add("exploding");
+        });
+        safeTimeout(() => {
+          renderSugarGrid(st.next_grid, st.multipliers, true);
+          playSFX("tick");
+          stepIdx++;
+          safeTimeout(playNextCascade, 260);
+        }, 210);
+      }, 340);
+    };
+
+    safeTimeout(playNextCascade, 320);
   } catch (e) {
     if (reqTok !== screenToken) { handleStaleApiError(); return; }
     if (prev !== null) applyBalance(prev);
     state.pendingBalance = null;
     state.pendingOutcome = null;
-    for (let i = 0; i < 3; i++) document.getElementById(`rw${i}`)?.classList.remove("spinning");
     state.busy = false; setBtnDisabled("playBtn", false);
     showBanner("gameResult", "lose", e.message);
   }
@@ -1308,7 +1728,7 @@ function restoreMinesUI() {
   setMinesControlsLocked(true);
   (m.revealed || []).forEach(c => {
     const el = document.getElementById(`mc-${c}`);
-    if (el) { el.classList.add("safe"); el.textContent = "💎"; }
+    if (el) { el.classList.add("safe"); el.innerHTML = icon("diamond", 24); }
   });
   document.getElementById("minesMultLabel").textContent = `Множитель: ${(m.multiplier || 1).toFixed(2)}x`;
   const btn = document.getElementById("minesMainBtn");
@@ -1320,8 +1740,8 @@ function revealRemainingBombs(minesArr, explodedCell = -1) {
   (minesArr || []).forEach(m => {
     const c = document.getElementById(`mc-${m}`);
     if (!c || c.classList.contains("safe")) return;
-    if (m === explodedCell) { c.classList.add("boom"); c.textContent = "💥"; }
-    else { c.classList.add("bomb-reveal"); c.textContent = "💣"; }
+    if (m === explodedCell) { c.classList.add("boom"); c.innerHTML = icon("boom", 24); }
+    else { c.classList.add("bomb-reveal"); c.innerHTML = icon("bomb", 22); }
   });
 }
 
@@ -1420,7 +1840,7 @@ async function clickMine(cell) {
         if (btn) { btn.textContent = "Начать игру"; btn.classList.remove("success"); }
         setMinesControlsLocked(false);
       } else {
-        if (el) { el.classList.add("safe"); el.textContent = "💎"; }
+        if (el) { el.classList.add("safe"); el.innerHTML = icon("diamond", 24); }
         haptic("tap"); playSFX("tick");
         active.revealed.push(chosen);
         let prob = 1.0;
@@ -1428,7 +1848,7 @@ async function clickMine(cell) {
         active.multiplier = Math.max(1.02, Math.round((0.94 / prob) * 100) / 100);
         const pot = capDemoWin(active.bet * active.multiplier);
         active.potential_win = pot;
-        if (active.revealed.length === 25 - active.mines_count || pot >= state.limits.max_win) {
+        if (active.revealed.length === 25 - active.mines_count || (state.limits.max_win_enabled !== false && pot >= state.limits.max_win)) {
           revealRemainingBombs(Array.from(active.mineSet));
           applyBalance(state.demoBalance + pot);
           showOutcome("gameResult", active.bet, pot, `Макс. выигрыш (${active.multiplier}x)`, "mines");
@@ -1470,7 +1890,7 @@ async function clickMine(cell) {
         return;
       }
       const el = document.getElementById(`mc-${data.cell}`);
-      if (el) { el.classList.add("safe"); el.textContent = "💎"; }
+      if (el) { el.classList.add("safe"); el.innerHTML = icon("diamond", 24); }
       revealRemainingBombs(data.mines);
       showOutcome("gameResult", active.bet, data.win, `Победа (${data.multiplier}x)`, "mines");
       const btn = document.getElementById("minesMainBtn");
@@ -1484,7 +1904,7 @@ async function clickMine(cell) {
       }
       if (reqTok !== screenToken) return;
       const el = document.getElementById(`mc-${data.cell}`);
-      if (el) { el.classList.add("safe"); el.textContent = "💎"; }
+      if (el) { el.classList.add("safe"); el.innerHTML = icon("diamond", 24); }
       haptic("tap"); playSFX("tick");
       const ml = document.getElementById("minesMultLabel");
       if (ml) ml.textContent = `Множитель: ${data.multiplier}x`;
@@ -1676,13 +2096,25 @@ function syncDemoCrashIfEnded() {
 function drawCrashGraph(mult, crashed) {
   const c = document.getElementById("crashCanvas");
   if (!c) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const W = c.clientWidth || 440;
+  const H = c.clientHeight || 185;
+  const targetW = Math.round(W * dpr);
+  const targetH = Math.round(H * dpr);
+  if (c.width !== targetW || c.height !== targetH) {
+    c.width = targetW;
+    c.height = targetH;
+  }
+
   const ctx = c.getContext("2d");
-  const W = c.width, H = c.height;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
-  ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
-    ctx.beginPath(); ctx.moveTo(0, (H / 4) * i); ctx.lineTo(W, (H / 4) * i); ctx.stroke();
+    const y = Math.round((H / 4) * i) + 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
   }
 
   const t = Math.min(1, Math.log(Math.max(1, mult)) / 2.2);
@@ -1705,11 +2137,38 @@ function drawCrashGraph(mult, crashed) {
   ctx.moveTo(24, H - 22);
   ctx.quadraticCurveTo(24 + (endX - 24) * 0.65, H - 22, endX, endY);
   ctx.strokeStyle = crashed ? "#ef4444" : "#34d399";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
   ctx.stroke();
 
-  ctx.font = "22px sans-serif";
-  ctx.fillText(crashed ? "💥" : "🚀", endX - 11, endY + 8);
+  ctx.save();
+  ctx.translate(endX, endY);
+  if (crashed) {
+    ctx.fillStyle = "rgba(239,68,68,0.35)";
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const angle = -Math.atan2(H - 22 - endY, Math.max(20, endX - 24)) * 0.85;
+    ctx.rotate(angle);
+    ctx.fillStyle = "rgba(52,211,153,0.28)";
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-18, -3.5); ctx.lineTo(-18, 3.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.quadraticCurveTo(4, -6, -8, -5);
+    ctx.lineTo(-10, 0);
+    ctx.lineTo(-8, 5);
+    ctx.quadraticCurveTo(4, 6, 12, 0);
+    ctx.fill();
+    ctx.fillStyle = "#3b82f6";
+    ctx.beginPath(); ctx.arc(2, 0, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 function restoreCrashUI() {
@@ -1725,7 +2184,7 @@ function restoreCrashUI() {
 function startCrashLoop(bet, autoC, localStart, demoCrashPoint) {
   cleanupLoops();
   state.busy = true;
-  crashRuntime = { bet, autoC, localStart, demoCrashPoint, flying: true, cashing: false };
+  crashRuntime = { bet, autoC, localStart, demoCrashPoint, flying: true, cashing: false, currentMult: 1.0 };
   const btn = document.getElementById("crashBtn");
   btn.className = "action-btn success";
   document.getElementById("betInput").disabled = true;
@@ -1733,9 +2192,10 @@ function startCrashLoop(bet, autoC, localStart, demoCrashPoint) {
   document.getElementById("crashSub").textContent = "Ракета в полёте — забирай!";
 
   const tick = () => {
-    if (!crashRuntime || !crashRuntime.flying) return;
+    if (!crashRuntime || !crashRuntime.flying || crashRuntime.cashing) return;
     const elapsed = (performance.now() - crashRuntime.localStart) / 1000;
     const mult = Math.round(Math.exp(0.12 * elapsed) * 100) / 100;
+    crashRuntime.currentMult = mult;
 
     if (state.isDemo && crashRuntime.demoCrashPoint) {
       if (crashRuntime.autoC >= 1.05 && mult >= crashRuntime.autoC && crashRuntime.autoC <= crashRuntime.demoCrashPoint) {
@@ -1752,9 +2212,9 @@ function startCrashLoop(bet, autoC, localStart, demoCrashPoint) {
     const mEl = document.getElementById("crashMult");
     if (mEl) { mEl.textContent = mult.toFixed(2) + "x"; mEl.style.color = "#34d399"; }
     drawCrashGraph(mult, false);
-    const pot = Math.min(bet * mult, state.limits.max_win).toFixed(2);
+    const pot = (state.limits.max_win_enabled !== false ? Math.min(bet * mult, state.limits.max_win) : bet * mult).toFixed(2);
     const bEl = document.getElementById("crashBtn");
-    if (bEl && !crashRuntime.cashing) bEl.textContent = `💰 Забрать $${pot} (${mult.toFixed(2)}x)`;
+    if (bEl && !crashRuntime.cashing) bEl.textContent = `Забрать $${pot} (${mult.toFixed(2)}x)`;
 
     safeRAF(tick);
   };
@@ -1765,14 +2225,14 @@ function startCrashLoop(bet, autoC, localStart, demoCrashPoint) {
       if (!crashRuntime || !crashRuntime.flying || crashRuntime.cashing) return;
       try {
         const st = await apiFetch("/api/play/crash/state");
-        if (!crashRuntime || !crashRuntime.flying) return;
+        if (!crashRuntime || !crashRuntime.flying || crashRuntime.cashing) return;
         if (st.status === "crashed") {
           finishCrash(false, st.crash_point, 0, st.balance);
         } else if (st.status === "cashed_out") {
           finishCrash(true, st.multiplier, st.win, st.balance);
         }
       } catch {}
-    }, 420);
+    }, 240);
   }
 }
 
@@ -1786,7 +2246,7 @@ function finishCrash(isWin, mult, win, newBal) {
   const mEl = document.getElementById("crashMult");
   if (mEl) { mEl.textContent = Number(mult).toFixed(2) + "x"; mEl.style.color = isWin ? "#34d399" : "#ef4444"; }
   const sEl = document.getElementById("crashSub");
-  if (sEl) sEl.textContent = isWin ? "Успешный вывод!" : "ВЗРЫВ!";
+  if (sEl) sEl.textContent = isWin ? "Успешный вывод!" : "КРАШ!";
   drawCrashGraph(mult, !isWin);
   if (!isWin) playSFX("boom");
 
@@ -1794,7 +2254,7 @@ function finishCrash(isWin, mult, win, newBal) {
   pushGameHistory("crash", `${Number(mult).toFixed(2)}x`, isWin ? "win" : "lose");
   showOutcome("gameResult", bet, win, isWin ? `Забрали на ${Number(mult).toFixed(2)}x` : `Краш на ${Number(mult).toFixed(2)}x`, "crash");
   const btn = document.getElementById("crashBtn");
-  if (btn) { btn.className = "action-btn"; btn.textContent = "🚀 Запустить ракету"; btn.disabled = false; }
+  if (btn) { btn.className = "action-btn"; btn.textContent = "Запустить ракету"; btn.disabled = false; }
   const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
   const ca = document.getElementById("crashAuto"); if (ca) ca.disabled = false;
 }
@@ -1805,6 +2265,11 @@ async function crashAction() {
     if (crashRuntime.cashing) return;
     crashRuntime.cashing = true;
     const betVal = crashRuntime.bet;
+    const frozenMult = crashRuntime.currentMult || 1.01;
+    const bEl = document.getElementById("crashBtn");
+    if (bEl) { bEl.disabled = true; bEl.textContent = `Фиксация ${frozenMult.toFixed(2)}x...`; }
+    haptic("tap");
+
     if (state.isDemo) {
       const elapsed = (performance.now() - crashRuntime.localStart) / 1000;
       const mult = Math.max(1.01, Math.round(Math.exp(0.12 * elapsed) * 100) / 100);
@@ -1830,7 +2295,10 @@ async function crashAction() {
       finishCrash(data.status === "cashed_out", data.multiplier, data.win, data.balance);
     } catch (e) {
       if (reqTok !== screenToken) return;
-      if (crashRuntime) crashRuntime.cashing = false;
+      if (crashRuntime) {
+        crashRuntime.cashing = false;
+        if (bEl) bEl.disabled = false;
+      }
       showBanner("gameResult", "lose", e.message);
     }
     return;
@@ -1880,9 +2348,12 @@ async function crashAction() {
       crashRuntime = { bet };
       finishCrash(false, data.crash_point, 0, data.balance);
     } else {
+      const serverElapsedMs = (data.server_time && data.started_at)
+        ? Math.max(0, (data.server_time - data.started_at) * 1000)
+        : 0;
       state.activeCrash = { bet, auto_cashout, multiplier: 1.0 };
       setBtnDisabled("crashBtn", false);
-      startCrashLoop(bet, auto_cashout, performance.now(), null);
+      startCrashLoop(bet, auto_cashout, performance.now() - serverElapsedMs, null);
     }
   } catch (e) {
     if (reqTok !== screenToken) { handleStaleApiError(); return; }
@@ -1998,7 +2469,11 @@ async function playRoulette() {
 function drawWheel(blinkPhase = false) {
   const c = document.getElementById("wheelCanvas");
   if (!c) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const sz = Math.round(266 * dpr);
+  if (c.width !== sz || c.height !== sz) { c.width = sz; c.height = sz; }
   const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cx = 133, cy = 133, outerR = 130, wheelR = 115;
   const n = WHEEL_SECTORS.length;
   const arc = (2 * Math.PI) / n;
@@ -2244,8 +2719,8 @@ function updatePlinkoBtnLabel() {
   if (btn) {
     const word = cnt === 1 ? "шарик" : (cnt >= 2 && cnt <= 4 ? "шарика" : "шариков");
     btn.textContent = cnt === 1
-      ? `⚪ Бросить шарик ($${total.toFixed(2)})`
-      : `⚪ Бросить ${cnt} ${word} ($${total.toFixed(2)})`;
+      ? `Бросить шарик ($${total.toFixed(2)})`
+      : `Бросить ${cnt} ${word} ($${total.toFixed(2)})`;
   }
 }
 
@@ -2327,7 +2802,7 @@ function renderPlinkoBuckets() {
 function initPlinkoBoard() {
   const c = document.getElementById("plinkoCanvas");
   if (!c) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   plinkoState.dpr = dpr;
   c.width = Math.round(PLINKO_W * dpr);
   c.height = Math.round(PLINKO_H * dpr);
@@ -2346,7 +2821,7 @@ function syncPlinkoVisualBalance(bump = false) {
 
 function updatePlinkoHud(lastText = null) {
   const el = document.getElementById("plinkoInFlight");
-  if (el) el.textContent = `⚪ В полёте: ${plinkoState.balls.length}`;
+  if (el) el.textContent = `В полёте: ${plinkoState.balls.length}`;
   if (lastText !== null) {
     const lt = document.getElementById("plinkoLastHit");
     if (lt) lt.textContent = lastText;
@@ -2624,7 +3099,7 @@ async function playPlinko() {
     const count = getPlinkoBallsCount();
     totalCost = round2(betPerBall * count);
 
-    if (betPerBall > state.limits.max_bet || totalCost > state.limits.max_bet) {
+    if (state.limits.max_bet_enabled !== false && (betPerBall > state.limits.max_bet || totalCost > state.limits.max_bet)) {
       throw new Error(`Сумма (${count} × $${betPerBall.toFixed(2)} = $${totalCost.toFixed(2)}) превышает лимит $${state.limits.max_bet}`);
     }
     if (plinkoState.balls.length + count > PLINKO_MAX_ACTIVE) {
@@ -2648,7 +3123,7 @@ async function playPlinko() {
     if (state.isDemo) {
       const vals = PLINKO_BUCKETS[risk];
       const drops = [];
-      let remCap = state.limits.max_win;
+      let remCap = state.limits.max_win_enabled !== false ? state.limits.max_win : 1e12;
       let totalWin = 0;
       for (let i = 0; i < count; i++) {
         const path = Array.from({ length: 8 }, () => Math.random() < 0.5 ? 0 : 1);
@@ -2739,8 +3214,8 @@ function drawTowerGrid(diff, curFloor, revealedTraps) {
     for (let c = 0; c < cols; c++) {
       let cls = "tower-cell", txt = `${mult}x`;
       if (revealedTraps) {
-        if (revealedTraps[f]?.includes(c)) { cls += " trap"; txt = "💀"; }
-        else if (f < curFloor) { cls += " safe"; txt = "💎"; }
+        if (revealedTraps[f]?.includes(c)) { cls += " trap"; txt = icon("skull", 18); }
+        else if (f < curFloor) { cls += " safe"; txt = icon("diamond", 18); }
       } else if (f < curFloor) {
         cls += " safe"; txt = "✓";
       }
@@ -2860,7 +3335,7 @@ async function climbTower(col) {
         active.multiplier = Math.round((0.94 / Math.pow((cols - trapsN) / cols, active.floor)) * 100) / 100;
         active.potential_win = capDemoWin(active.bet * active.multiplier);
         haptic("tap"); playSFX("tick");
-        if (active.floor >= 8 || active.potential_win >= state.limits.max_win) {
+        if (active.floor >= 8 || (state.limits.max_win_enabled !== false && active.potential_win >= state.limits.max_win)) {
           drawTowerGrid(active.difficulty, active.floor, active.traps);
           applyBalance(state.demoBalance + active.potential_win);
           showOutcome("gameResult", active.bet, active.potential_win, "Вершина башни!", "tower");
@@ -3083,7 +3558,7 @@ function setCaseTier(t) {
   if (state.busy) return;
   window._caseTier = t;
   ["bronze","silver","gold","royal"].forEach(k => document.getElementById(`ct-${k}`)?.classList.toggle("selected", k === t));
-  document.getElementById("playBtn").textContent = `🎁 Открыть кейс ($${CASE_PRICES[t]})`;
+  document.getElementById("playBtn").textContent = `Открыть кейс ($${CASE_PRICES[t]})`;
 }
 
 function randomCaseItem() {
@@ -3097,7 +3572,7 @@ function initCaseStrip(winItem = null) {
   if (!strip) return;
   const arr = Array.from({length: 45}, () => randomCaseItem());
   if (winItem) arr[34] = winItem;
-  strip.innerHTML = arr.map(it => `<div class="case-item rarity-${it.rarity}"><div style="font-size:24px;">${it.icon}</div><div>${it.label}</div></div>`).join("");
+  strip.innerHTML = arr.map(it => `<div class="case-item rarity-${it.rarity}"><div>${icon(CASE_EMOJI_TO_SVG[it.icon] || it.icon, 26)}</div><div>${it.label}</div></div>`).join("");
   strip.style.transition = "none";
   strip.style.transform = "translateX(0px)";
 }
@@ -3109,7 +3584,7 @@ async function playCase() {
   try {
     const tier = window._caseTier;
     const cost = CASE_PRICES[tier];
-    if (cost > state.limits.max_bet) throw new Error(`Максимальная ставка — $${state.limits.max_bet}`);
+    if (state.limits.max_bet_enabled !== false && cost > state.limits.max_bet) throw new Error(`Максимальная ставка — $${state.limits.max_bet}`);
     if (cost > getBal()) throw new Error("Недостаточно средств на балансе");
     state.busy = true; setBtnDisabled("playBtn", true);
     prev = deductBetNow(cost); haptic("tap"); playSFX("tap");
@@ -3422,7 +3897,7 @@ function setThCup(c) {
   window._thCup = c;
   for (let i = 0; i < 3; i++) {
     const el = document.getElementById(`cup-${i}`);
-    el.textContent = "🥤"; el.classList.toggle("selected", i === c);
+    el.innerHTML = icon("cup", 36); el.classList.toggle("selected", i === c);
   }
 }
 
@@ -3455,7 +3930,7 @@ async function playThimbles() {
 
     for (let i = 0; i < 3; i++) {
       const el = document.getElementById(`cup-${i}`);
-      if (el) el.textContent = data.ball_positions.includes(i) ? "🟡" : "❌";
+      if (el) el.innerHTML = data.ball_positions.includes(i) ? icon("goldBall", 34) : icon("cross", 28);
     }
     applyBalance(data.balance);
     showOutcome("gameResult", bet, data.win, extra, "thimbles");
@@ -3467,11 +3942,11 @@ async function playThimbles() {
 }
 
 // ==================== 17. КНБ ====================
-const RPS_ICO = { rock: "✊", scissors: "✌️", paper: "✋" };
+const RPS_ICO = { rock: () => icon("rock", 44), scissors: () => icon("scissors", 44), paper: () => icon("paper", 44) };
 function setRps(c) {
   window._rpsChoice = c;
   ["rock","scissors","paper"].forEach(k => document.getElementById(`rps-${k}`)?.classList.toggle("selected", k === c));
-  document.getElementById("rpsYou").textContent = RPS_ICO[c];
+  document.getElementById("rpsYou").innerHTML = RPS_ICO[c]();
 }
 
 async function playRps() {
@@ -3504,7 +3979,7 @@ async function playRps() {
     }
 
     const rb = document.getElementById("rpsBot");
-    if (rb) rb.textContent = RPS_ICO[data.bot_choice];
+    if (rb) rb.innerHTML = RPS_ICO[data.bot_choice]();
     applyBalance(data.balance);
     showOutcome("gameResult", bet, data.win, extra, "rps");
   } catch (e) {
@@ -3637,7 +4112,7 @@ function scratchCell(i) {
   s.opened.add(i);
   const c = document.getElementById(`sc-${i}`);
   c.classList.add("opened");
-  c.textContent = s.grid[i];
+  c.innerHTML = icon(SCRATCH_SYM_TO_SVG[s.grid[i]] || "star", 30);
   haptic("tap"); playSFX("tick");
   if (s.opened.size === 9) finishScratch();
 }
@@ -3707,12 +4182,12 @@ async function playDice7() {
     const iv = safeInterval(() => {
       ticks++;
       const elA = document.getElementById("d7a"), elB = document.getElementById("d7b");
-      if (elA) elA.textContent = DIE_FACE[Math.floor(Math.random()*6)+1];
-      if (elB) elB.textContent = DIE_FACE[Math.floor(Math.random()*6)+1];
+      if (elA) elA.innerHTML = dieSVG(Math.floor(Math.random()*6)+1, 46);
+      if (elB) elB.innerHTML = dieSVG(Math.floor(Math.random()*6)+1, 46);
       if (ticks >= 10) {
         clearInterval(iv); timers.intervals.delete(iv);
-        if (elA) elA.textContent = DIE_FACE[data.d1];
-        if (elB) elB.textContent = DIE_FACE[data.d2];
+        if (elA) elA.innerHTML = dieSVG(data.d1, 46);
+        if (elB) elB.innerHTML = dieSVG(data.d2, 46);
         const sEl = document.getElementById("d7Sum");
         if (sEl) sEl.textContent = `Сумма: ${data.total} (${data.d1} + ${data.d2})`;
         state.pendingBalance = null;
@@ -3760,12 +4235,37 @@ async function buyStars(stars) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
+function updateWalletUI() {
+  const minW = Number(state.limits.min_withdraw || 1);
+  const wdOn = state.limits.withdrawals_enabled !== false;
+  const lbl = document.getElementById("withdrawMinLbl");
+  if (lbl) {
+    lbl.textContent = wdOn
+      ? `Сумма вывода ($), мин. $${minW.toFixed(2)}`
+      : "Вывод средств временно приостановлен";
+  }
+  const inp = document.getElementById("withdrawAmount");
+  if (inp) {
+    inp.min = String(minW);
+    inp.disabled = !wdOn;
+  }
+  const det = document.getElementById("withdrawDetails");
+  if (det) det.disabled = !wdOn;
+  const btn = document.getElementById("withdrawBtn");
+  if (btn) {
+    btn.disabled = !wdOn;
+    btn.textContent = wdOn ? "Создать заявку на вывод" : "Вывод временно отключён";
+  }
+}
+
 async function submitWithdraw() {
   setBtnDisabled("withdrawBtn", true);
   try {
     const amount = parseFloat(document.getElementById("withdrawAmount").value);
     const details = document.getElementById("withdrawDetails").value.trim();
-    if (isNaN(amount) || amount < 1) throw new Error("Минимальная сумма вывода — $1.00");
+    const minW = Number(state.limits.min_withdraw || 1);
+    if (state.limits.withdrawals_enabled === false) throw new Error("Вывод средств временно приостановлен");
+    if (isNaN(amount) || amount < minW) throw new Error(`Минимальная сумма вывода — $${minW.toFixed(2)}`);
     if (details.length < 3) throw new Error("Укажите реквизиты (от 3 символов)");
     const data = await apiFetch("/api/withdraw", { method: "POST", body: JSON.stringify({ amount, details }) });
     applyBalance(data.balance);
@@ -3805,6 +4305,507 @@ async function handleAdminWithdraw(wd_id, action) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
+// ==================== 21. CHICKEN ROAD (RTP 94%) ====================
+const CHICKEN_CFG = {
+  easy:      { p: 0.10, maxSteps: 15 },
+  medium:    { p: 0.20, maxSteps: 12 },
+  hard:      { p: 1 / 3, maxSteps: 10 },
+  daredevil: { p: 0.50, maxSteps: 8 }
+};
+
+function chickenMult(diff, step) {
+  if (step <= 0) return 1.0;
+  const cfg = CHICKEN_CFG[diff] || CHICKEN_CFG.medium;
+  return Math.max(1.02, Math.round((0.94 / Math.pow(1 - cfg.p, step)) * 100) / 100);
+}
+
+function setChickenDiff(d) {
+  if (state.isDemo ? state.demoChicken : state.activeChicken) return;
+  window._chickenDiff = d;
+  ["easy", "medium", "hard", "daredevil"].forEach(k => {
+    document.getElementById(`cd-${k}`)?.classList.toggle("selected", k === d);
+  });
+  renderChickenRoad(d, 0, -1);
+}
+
+function renderChickenRoad(diff, curStep, crashedStep = -1) {
+  const cfg = CHICKEN_CFG[diff] || CHICKEN_CFG.medium;
+  const road = document.getElementById("chickenRoad");
+  if (!road) return;
+  const stepLbl = document.getElementById("chickenStepLbl");
+  if (stepLbl) stepLbl.textContent = `${Math.min(curStep, cfg.maxSteps)} / ${cfg.maxSteps}`;
+  const multLbl = document.getElementById("chickenMultLbl");
+  if (multLbl) multLbl.textContent = `${chickenMult(diff, crashedStep > 0 ? Math.max(0, crashedStep - 1) : curStep).toFixed(2)}x`;
+
+  let html = `
+    <div class="cr-lane start-lane ${curStep === 0 && crashedStep < 0 ? 'current' : 'passed'}">
+      <div class="cr-step-num">Старт</div>
+      <div class="cr-manhole">${curStep === 0 && crashedStep < 0 ? icon("chicken", 32) : icon("check", 20)}</div>
+      <div class="cr-mult">1.00x</div>
+    </div>
+  `;
+
+  for (let s = 1; s <= cfg.maxSteps; s++) {
+    const m = chickenMult(diff, s);
+    let cls = "cr-lane";
+    let center = icon("goldBall", 18);
+    if (crashedStep === s) {
+      cls += " crashed";
+      center = icon("car", 32);
+    } else if (curStep === s) {
+      cls += " current";
+      center = icon("chicken", 32);
+    } else if (s < curStep) {
+      cls += " passed";
+      center = icon("check", 20);
+    } else if (s === curStep + 1 && crashedStep < 0) {
+      cls += " next-target";
+    }
+    html += `
+      <div class="${cls}" id="cr-lane-${s}">
+        <div class="cr-step-num">Полоса ${s}</div>
+        <div class="cr-manhole">${center}</div>
+        <div class="cr-mult">${m.toFixed(2)}x</div>
+      </div>
+    `;
+  }
+  road.innerHTML = html;
+
+  const targetEl = document.getElementById(`cr-lane-${Math.max(1, curStep)}`);
+  if (targetEl) {
+    targetEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+}
+
+function restoreChickenUI() {
+  const c = state.isDemo ? state.demoChicken : state.activeChicken;
+  const bi = document.getElementById("betInput");
+  const mainBtn = document.getElementById("chickenMainBtn");
+  const stepBtn = document.getElementById("chickenStepBtn");
+  if (!c) {
+    if (bi) bi.disabled = false;
+    if (mainBtn) { mainBtn.textContent = "Начать забег"; mainBtn.classList.remove("success"); }
+    if (stepBtn) stepBtn.style.display = "none";
+    renderChickenRoad(window._chickenDiff || "medium", 0, -1);
+    return;
+  }
+  window._chickenDiff = c.difficulty;
+  ["easy", "medium", "hard", "daredevil"].forEach(k => {
+    document.getElementById(`cd-${k}`)?.classList.toggle("selected", k === c.difficulty);
+  });
+  if (bi) { bi.value = c.bet; bi.disabled = true; }
+  if (mainBtn) {
+    mainBtn.textContent = c.step > 0 && c.potential_win
+      ? `Забрать $${Number(c.potential_win).toFixed(2)}`
+      : "Забрать выигрыш";
+    mainBtn.classList.add("success");
+  }
+  if (stepBtn) stepBtn.style.display = "block";
+  renderChickenRoad(c.difficulty, c.step, -1);
+}
+
+async function startOrCashoutChicken() {
+  if (state.busy) return;
+  const reqTok = screenToken;
+  const active = state.isDemo ? state.demoChicken : state.activeChicken;
+  let prev = null;
+  state.busy = true;
+  try {
+    if (active) {
+      if (state.isDemo) {
+        if (active.step <= 0) throw new Error("Сделайте хотя бы один шаг по дороге");
+        const win = capDemoWin(active.bet * active.multiplier);
+        renderChickenRoad(active.difficulty, active.step, -1);
+        applyBalance(state.demoBalance + win);
+        showOutcome("gameResult", active.bet, win, `Полоса ${active.step} (${active.multiplier}x)`, "chicken");
+        state.demoChicken = null;
+      } else {
+        const data = await apiFetch("/api/play/chicken/cashout", { method: "POST" });
+        state.activeChicken = null;
+        applyBalance(data.balance);
+        if (reqTok !== screenToken) {
+          recordSessionBet("chicken", active.bet, data.win, `Полоса ${active.step} (${data.multiplier}x)`);
+          if (state.currentTab === "lobby") renderGamesGrid();
+          return;
+        }
+        renderChickenRoad(active.difficulty, active.step, -1);
+        showOutcome("gameResult", active.bet, data.win, `Полоса ${active.step} (${data.multiplier}x)`, "chicken");
+      }
+      const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
+      const mb = document.getElementById("chickenMainBtn");
+      if (mb) { mb.textContent = "Начать забег"; mb.classList.remove("success"); }
+      const sb = document.getElementById("chickenStepBtn"); if (sb) sb.style.display = "none";
+      return;
+    }
+
+    const bet = getBet();
+    const difficulty = window._chickenDiff || "medium";
+    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    const gr = document.getElementById("gameResult");
+    if (gr) gr.style.display = "none";
+
+    if (state.isDemo) {
+      const cfg = CHICKEN_CFG[difficulty] || CHICKEN_CFG.medium;
+      let crashStep = cfg.maxSteps + 1;
+      for (let s = 1; s <= cfg.maxSteps; s++) {
+        if (Math.random() < cfg.p) { crashStep = s; break; }
+      }
+      state.demoChicken = { bet, difficulty, step: 0, max_steps: cfg.maxSteps, multiplier: 1.0, crashStep };
+    } else {
+      const data = await apiFetch("/api/play/chicken/start", { method: "POST", body: JSON.stringify({ bet, difficulty }) });
+      applyBalance(data.balance);
+      state.activeChicken = { bet: data.bet, difficulty, step: 0, max_steps: data.max_steps, multiplier: 1.0 };
+      if (reqTok !== screenToken) {
+        if (state.currentTab === "lobby") renderGamesGrid();
+        return;
+      }
+    }
+    restoreChickenUI();
+  } catch (e) {
+    if (reqTok !== screenToken) { handleStaleApiError(); return; }
+    if (prev !== null) applyBalance(prev);
+    showBanner("gameResult", "lose", e.message);
+  } finally {
+    if (reqTok === screenToken) state.busy = false;
+  }
+}
+
+async function stepChicken() {
+  const active = state.isDemo ? state.demoChicken : state.activeChicken;
+  if (!active || state.busy) return;
+  const reqTok = screenToken;
+  state.busy = true;
+  try {
+    if (state.isDemo) {
+      const nextStep = active.step + 1;
+      if (nextStep >= active.crashStep) {
+        renderChickenRoad(active.difficulty, nextStep, nextStep);
+        playSFX("boom");
+        showOutcome("gameResult", active.bet, 0, `Столкновение на полосе ${nextStep}`, "chicken");
+        state.demoChicken = null;
+        const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
+        const mb = document.getElementById("chickenMainBtn");
+        if (mb) { mb.textContent = "Начать забег"; mb.classList.remove("success"); }
+        const sb = document.getElementById("chickenStepBtn"); if (sb) sb.style.display = "none";
+      } else {
+        active.step = nextStep;
+        active.multiplier = chickenMult(active.difficulty, nextStep);
+        active.potential_win = capDemoWin(active.bet * active.multiplier);
+        haptic("tap"); playSFX("tick");
+        if (nextStep >= active.max_steps || (state.limits.max_win_enabled !== false && active.potential_win >= state.limits.max_win)) {
+          renderChickenRoad(active.difficulty, nextStep, -1);
+          applyBalance(state.demoBalance + active.potential_win);
+          showOutcome("gameResult", active.bet, active.potential_win, `Финиш (${active.multiplier}x)`, "chicken");
+          state.demoChicken = null;
+          const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
+          const mb = document.getElementById("chickenMainBtn");
+          if (mb) { mb.textContent = "Начать забег"; mb.classList.remove("success"); }
+          const sb = document.getElementById("chickenStepBtn"); if (sb) sb.style.display = "none";
+        } else {
+          restoreChickenUI();
+        }
+      }
+      return;
+    }
+
+    const data = await apiFetch("/api/play/chicken/step", { method: "POST" });
+    if (data.status === "boom") {
+      state.activeChicken = null;
+      if (data.balance !== undefined) applyBalance(data.balance);
+      if (reqTok !== screenToken) {
+        recordSessionBet("chicken", active.bet, 0, `Столкновение на полосе ${data.step}`);
+        if (state.currentTab === "lobby") renderGamesGrid();
+        return;
+      }
+      renderChickenRoad(active.difficulty, data.step, data.step);
+      playSFX("boom");
+      showOutcome("gameResult", active.bet, 0, `Столкновение на полосе ${data.step}`, "chicken");
+      const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
+      const mb = document.getElementById("chickenMainBtn");
+      if (mb) { mb.textContent = "Начать забег"; mb.classList.remove("success"); }
+      const sb = document.getElementById("chickenStepBtn"); if (sb) sb.style.display = "none";
+    } else if (data.status === "win_all") {
+      state.activeChicken = null;
+      applyBalance(data.balance);
+      if (reqTok !== screenToken) {
+        recordSessionBet("chicken", active.bet, data.win, `Финиш (${data.multiplier}x)`);
+        if (state.currentTab === "lobby") renderGamesGrid();
+        return;
+      }
+      renderChickenRoad(active.difficulty, data.step, -1);
+      showOutcome("gameResult", active.bet, data.win, `Финиш (${data.multiplier}x)`, "chicken");
+      const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
+      const mb = document.getElementById("chickenMainBtn");
+      if (mb) { mb.textContent = "Начать забег"; mb.classList.remove("success"); }
+      const sb = document.getElementById("chickenStepBtn"); if (sb) sb.style.display = "none";
+    } else {
+      if (state.activeChicken) {
+        state.activeChicken.step = data.step;
+        state.activeChicken.multiplier = data.multiplier;
+        state.activeChicken.potential_win = data.potential_win;
+      }
+      if (reqTok !== screenToken) return;
+      haptic("tap"); playSFX("tick");
+      restoreChickenUI();
+    }
+  } catch (e) {
+    if (reqTok !== screenToken) return;
+    showBanner("gameResult", "lose", e.message);
+  } finally {
+    if (reqTok === screenToken) state.busy = false;
+  }
+}
+
+// ==================== УПРАВЛЕНИЕ ПЕРСОНАЛОМ (RBAC) ====================
+async function loadAdminStaff() {
+  if (!hasPerm("manage_staff")) return;
+  try {
+    const data = await apiFetch("/api/admin/staff");
+    state.adminStaffCache = data.staff || [];
+    renderAdminStaff();
+  } catch {}
+}
+
+function renderAdminStaff() {
+  const box = document.getElementById("adminStaffList");
+  if (!box) return;
+  if (!state.adminStaffCache.length) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:12.5px;">Сотрудников пока нет</div>';
+    return;
+  }
+  box.innerHTML = state.adminStaffCache.map(st => {
+    const badges = (st.permissions || []).map(p =>
+      `<span class="perm-pill ${st.is_owner ? 'owner' : ''}">${escHtml(PERM_LABELS[p] || p)}</span>`
+    ).join("");
+    const actions = st.is_owner
+      ? `<span class="badge approved">Владелец</span>`
+      : `<div style="display:flex;gap:5px;">
+           <button class="mini-btn ok" onclick="editAdminStaff(${Number(st.user_id)})">Изм.</button>
+           <button class="mini-btn no" onclick="deleteAdminStaff(${Number(st.user_id)})">${icon("cross", 13)}</button>
+         </div>`;
+    return `
+      <div class="row-item">
+        <div style="min-width:0;flex:1;">
+          <strong>${escHtml(st.username)}</strong>
+          <span style="font-size:10.5px;color:var(--gold);margin-left:4px;">${escHtml(st.role_name)}</span>
+          <div style="font-size:10.5px;color:var(--muted);">ID: ${st.user_id}</div>
+          <div class="staff-badges">${badges}</div>
+        </div>
+        ${actions}
+      </div>
+    `;
+  }).join("");
+}
+
+function editAdminStaff(uid) {
+  const st = state.adminStaffCache.find(x => Number(x.user_id) === Number(uid));
+  if (!st || st.is_owner) return;
+  document.getElementById("staffTargetId").value = st.user_id;
+  document.getElementById("staffRoleName").value = st.role_name || "Модератор";
+  const perms = new Set(st.permissions || []);
+  ["view_stats", "manage_balance", "manage_withdrawals", "manage_staff"].forEach(p => {
+    const cb = document.getElementById(`perm-${p}`);
+    if (cb) cb.checked = perms.has(p);
+  });
+  showToast(`Редактирование прав ID ${st.user_id}`, "info");
+}
+
+async function saveAdminStaff() {
+  try {
+    const user_id = parseInt(document.getElementById("staffTargetId").value, 10);
+    const role_name = (document.getElementById("staffRoleName").value || "Модератор").trim();
+    if (isNaN(user_id) || user_id <= 0) throw new Error("Введите Telegram ID сотрудника");
+    const permissions = ["view_stats", "manage_balance", "manage_withdrawals", "manage_staff"]
+      .filter(p => document.getElementById(`perm-${p}`)?.checked);
+    if (!permissions.length) throw new Error("Выберите хотя бы одну функцию");
+
+    await apiFetch("/api/admin/staff/save", {
+      method: "POST",
+      body: JSON.stringify({ user_id, role_name, permissions })
+    });
+    showBanner("staffMsg", "win", `Сотрудник ID ${user_id} сохранён`);
+    showToast(`Права для ID ${user_id} обновлены`, "success");
+    loadAdminStaff();
+    if (state.isOwner && state.ownerPin) loadOwnerAudit();
+  } catch (e) {
+    showBanner("staffMsg", "lose", e.message);
+    showToast(e.message, "error");
+  }
+}
+
+async function deleteAdminStaff(user_id) {
+  try {
+    await apiFetch("/api/admin/staff/delete", {
+      method: "POST",
+      body: JSON.stringify({ user_id })
+    });
+    showToast(`Сотрудник ID ${user_id} удалён`, "warn");
+    loadAdminStaff();
+    if (state.isOwner && state.ownerPin) loadOwnerAudit();
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+// ==================== ПАНЕЛЬ УПРАВЛЕНИЯ ГЛАВНОГО АДМИНА ====================
+const AUDIT_ACTION_META = {
+  balance_add:     { label: "Пополнение баланса", cls: "ok" },
+  balance_sub:     { label: "Списание баланса",   cls: "warn" },
+  balance_set:     { label: "Задание баланса",    cls: "warn" },
+  withdraw_approve:{ label: "Одобрен вывод",      cls: "ok" },
+  withdraw_reject: { label: "Отклонён вывод",     cls: "bad" },
+  staff_save:      { label: "Персонал изменён",   cls: "warn" },
+  staff_delete:    { label: "Персонал удалён",    cls: "bad" },
+  settings_update: { label: "Настройки казино",   cls: "" }
+};
+
+async function ownerFetch(path, options = {}) {
+  return apiFetch(path, {
+    ...options,
+    headers: { "X-Owner-Pin": state.ownerPin, ...(options.headers || {}) }
+  });
+}
+
+async function unlockOwnerPanel() {
+  const inp = document.getElementById("ownerPinInput");
+  const pin = (inp?.value || "").trim();
+  if (!pin) {
+    showBanner("ownerPinMsg", "lose", "Введите пароль");
+    return;
+  }
+  try {
+    const data = await apiFetch("/api/owner/verify", {
+      method: "POST",
+      body: JSON.stringify({ pin })
+    });
+    state.ownerPin = pin;
+    if (inp) inp.value = "";
+    const msg = document.getElementById("ownerPinMsg");
+    if (msg) msg.style.display = "none";
+    document.getElementById("ownerLockBox").style.display = "none";
+    document.getElementById("ownerUnlockedBox").style.display = "block";
+    document.getElementById("ownerLockBtn").style.display = "inline-block";
+    if (data.settings) applyOwnerSettingsToForm(data.settings);
+    showToast("Панель управления открыта", "success");
+    haptic("win"); playSFX("tap");
+    loadOwnerAudit();
+  } catch (e) {
+    showBanner("ownerPinMsg", "lose", e.message);
+    haptic("lose"); playSFX("lose");
+  }
+}
+
+function lockOwnerPanel() {
+  state.ownerPin = "";
+  state.ownerAuditCache = [];
+  document.getElementById("ownerLockBox").style.display = "block";
+  document.getElementById("ownerUnlockedBox").style.display = "none";
+  document.getElementById("ownerLockBtn").style.display = "none";
+  showToast("Панель управления заблокирована", "info");
+}
+
+function applyOwnerSettingsToForm(st) {
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+  setChk("ownMaxBetOn", st.max_bet_enabled);
+  setVal("ownMaxBetVal", st.max_bet_usd);
+  setChk("ownMaxWinOn", st.max_win_enabled);
+  setVal("ownMaxWinVal", st.max_win_usd);
+  setChk("ownWithdrawOn", st.withdrawals_enabled);
+  setVal("ownMinWithdraw", st.min_withdraw_usd);
+  setVal("ownMaxPending", st.max_pending_withdrawals);
+  setChk("ownMaintenanceOn", st.maintenance_mode);
+}
+
+async function saveOwnerSettings() {
+  if (!state.ownerPin) return;
+  try {
+    const payload = {
+      max_bet_enabled: !!document.getElementById("ownMaxBetOn")?.checked,
+      max_bet_usd: parseFloat(document.getElementById("ownMaxBetVal")?.value || "100"),
+      max_win_enabled: !!document.getElementById("ownMaxWinOn")?.checked,
+      max_win_usd: parseFloat(document.getElementById("ownMaxWinVal")?.value || "1000"),
+      withdrawals_enabled: !!document.getElementById("ownWithdrawOn")?.checked,
+      min_withdraw_usd: parseFloat(document.getElementById("ownMinWithdraw")?.value || "1"),
+      max_pending_withdrawals: parseInt(document.getElementById("ownMaxPending")?.value || "2", 10),
+      maintenance_mode: !!document.getElementById("ownMaintenanceOn")?.checked
+    };
+    const data = await ownerFetch("/api/owner/settings", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (data.settings) {
+      applyOwnerSettingsToForm(data.settings);
+      state.limits = {
+        ...state.limits,
+        max_bet: data.settings.max_bet_usd,
+        max_win: data.settings.max_win_usd,
+        max_bet_enabled: data.settings.max_bet_enabled,
+        max_win_enabled: data.settings.max_win_enabled,
+        withdrawals_enabled: data.settings.withdrawals_enabled,
+        min_withdraw: data.settings.min_withdraw_usd,
+        max_pending_withdrawals: data.settings.max_pending_withdrawals,
+        maintenance_mode: data.settings.maintenance_mode
+      };
+    }
+    updateWalletUI();
+    showBanner("ownerSettingsMsg", "win", "Настройки сохранены и сразу применены");
+    showToast("Настройки казино обновлены", "success");
+    haptic("win"); playSFX("tap");
+    loadOwnerAudit();
+  } catch (e) {
+    showBanner("ownerSettingsMsg", "lose", e.message);
+    showToast(e.message, "error");
+  }
+}
+
+async function loadOwnerAudit() {
+  if (!state.ownerPin) return;
+  const box = document.getElementById("ownerAuditList");
+  if (box) box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+  try {
+    const data = await ownerFetch("/api/owner/audit");
+    state.ownerAuditCache = data.logs || [];
+    renderOwnerAudit();
+  } catch (e) {
+    if (box) box.innerHTML = `<div style="color:#f87171;font-size:12px;">${escHtml(e.message)}</div>`;
+  }
+}
+
+function renderOwnerAudit() {
+  const box = document.getElementById("ownerAuditList");
+  if (!box) return;
+  const q = (document.getElementById("ownerAuditSearch")?.value || "").trim().toLowerCase();
+  const list = state.ownerAuditCache.filter(item => {
+    if (!q) return true;
+    const meta = AUDIT_ACTION_META[item.action] || { label: item.action };
+    return String(item.actor_id).includes(q)
+      || String(item.target_id).includes(q)
+      || String(item.actor_name || "").toLowerCase().includes(q)
+      || String(meta.label).toLowerCase().includes(q)
+      || String(item.details || "").toLowerCase().includes(q);
+  });
+  if (!list.length) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:12.5px;">Записей в журнале пока нет</div>';
+    return;
+  }
+  box.innerHTML = list.map(item => {
+    const meta = AUDIT_ACTION_META[item.action] || { label: item.action, cls: "" };
+    const tgt = item.target_id ? ` → цель ID ${item.target_id}` : "";
+    return `
+      <div class="audit-item">
+        <div class="audit-top">
+          <span class="audit-badge ${meta.cls}">${escHtml(meta.label)}</span>
+          <span class="audit-meta">${escHtml(item.created_at)}</span>
+        </div>
+        <div class="audit-meta"><strong>${escHtml(item.actor_name)}</strong> (ID ${item.actor_id})${tgt}</div>
+        <div class="audit-details">${escHtml(item.details)}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+hydrateStaticIcons();
 updateSoundUI();
 initAgeGate();
 renderGamesGrid();

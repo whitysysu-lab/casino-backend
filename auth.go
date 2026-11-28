@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -202,13 +203,162 @@ func (s *Server) fetchUserByID(ctx context.Context, userID int64) (*User, error)
 	return &u, nil
 }
 
-func (s *Server) requireAdmin(ctx context.Context, r *http.Request) (*User, error) {
+// authUserIDOnly verifies Telegram HMAC without hitting PostgreSQL (ultra-fast path for Crash).
+func (s *Server) authUserIDOnly(r *http.Request) (int64, error) {
+	initData := r.Header.Get("X-Telegram-Init-Data")
+	if initData != "" {
+		tgUser, err := s.verifyTelegramInitData(initData)
+		if err != nil {
+			return 0, err
+		}
+		return tgUser.ID, nil
+	}
+	if s.cfg.DevMode {
+		return 123456789, nil
+	}
+	return 0, newAPIError(http.StatusUnauthorized, "Telegram auth required")
+}
+
+var allAdminPermissions = []string{
+	"view_stats",
+	"manage_balance",
+	"manage_withdrawals",
+	"manage_staff",
+}
+
+func isValidPermission(p string) bool {
+	for _, ap := range allAdminPermissions {
+		if ap == p {
+			return true
+		}
+	}
+	return false
+}
+
+func sanitizePermissions(perms []string) []string {
+	seen := make(map[string]bool, len(perms))
+	out := make([]string, 0, len(perms))
+	for _, p := range perms {
+		p = strings.TrimSpace(p)
+		if isValidPermission(p) && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (s *Server) isOwner(userID int64) bool {
+	return s.cfg.AdminID != 0 && userID == s.cfg.AdminID
+}
+
+func (s *Server) getUserPermissions(ctx context.Context, userID int64) []string {
+	if s.isOwner(userID) {
+		out := make([]string, len(allAdminPermissions))
+		copy(out, allAdminPermissions)
+		return out
+	}
+	var raw string
+	err := s.pool.QueryRow(ctx, `SELECT permissions FROM staff WHERE user_id = $1`, userID).Scan(&raw)
+	if err != nil {
+		return []string{}
+	}
+	var perms []string
+	if err := json.Unmarshal([]byte(raw), &perms); err != nil {
+		return []string{}
+	}
+	return sanitizePermissions(perms)
+}
+
+func containsString(list []string, target string) bool {
+	for _, v := range list {
+		if v == target {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) hasPermission(ctx context.Context, userID int64, perm string) bool {
+	if s.isOwner(userID) {
+		return true
+	}
+	return containsString(s.getUserPermissions(ctx, userID), perm)
+}
+
+func (s *Server) requirePermission(ctx context.Context, r *http.Request, perm string) (*User, []string, error) {
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		return nil, nil, err
+	}
+	perms := s.getUserPermissions(ctx, u.UserID)
+	if len(perms) == 0 {
+		return nil, nil, newAPIError(http.StatusForbidden, "Доступ только для персонала")
+	}
+	if perm != "" && !containsString(perms, perm) {
+		return nil, nil, newAPIError(http.StatusForbidden, "Недостаточно прав для этого действия")
+	}
+	return u, perms, nil
+}
+
+func (s *Server) getWithdrawalNotifiers(ctx context.Context) []int64 {
+	seen := make(map[int64]bool)
+	out := make([]int64, 0, 4)
+	if s.cfg.AdminID != 0 {
+		seen[s.cfg.AdminID] = true
+		out = append(out, s.cfg.AdminID)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT user_id, permissions FROM staff`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var uid int64
+		var raw string
+		if rows.Scan(&uid, &raw) != nil || seen[uid] {
+			continue
+		}
+		var perms []string
+		if json.Unmarshal([]byte(raw), &perms) == nil && containsString(perms, "manage_withdrawals") {
+			seen[uid] = true
+			out = append(out, uid)
+		}
+	}
+	return out
+}
+
+
+func (s *Server) checkMaintenance(ctx context.Context, userID int64) error {
+	if !s.getSettings().MaintenanceMode {
+		return nil
+	}
+	if s.isOwner(userID) || len(s.getUserPermissions(ctx, userID)) > 0 {
+		return nil
+	}
+	return newAPIError(http.StatusServiceUnavailable, "Идёт техническое обслуживание. Игры временно на паузе!")
+}
+
+func (s *Server) verifyOwnerPinValue(userID int64, pin string) error {
+	if err := s.limiter.Allow("owner_pin", userID, 12, time.Minute); err != nil {
+		return err
+	}
+	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(pin)), []byte(s.cfg.OwnerPanelPin)) != 1 {
+		return newAPIError(http.StatusForbidden, "Неверный пароль панели управления")
+	}
+	return nil
+}
+
+func (s *Server) requireOwnerWithPin(ctx context.Context, r *http.Request) (*User, error) {
 	u, err := s.getCurrentUser(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	if s.cfg.AdminID == 0 || u.UserID != s.cfg.AdminID {
-		return nil, newAPIError(http.StatusForbidden, "Доступ только для администратора")
+	if !s.isOwner(u.UserID) {
+		return nil, newAPIError(http.StatusForbidden, "Доступ только для главного администратора")
+	}
+	if err := s.verifyOwnerPinValue(u.UserID, r.Header.Get("X-Owner-Pin")); err != nil {
+		return nil, err
 	}
 	return u, nil
 }

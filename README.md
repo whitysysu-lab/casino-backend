@@ -1,40 +1,23 @@
-# T Casino v3.1 — Go Edition (Telegram Mini App)
+# T Casino v4.2 — Go Edition (Telegram Mini App)
 
-Единый компилируемый Go-сервис (веб-сервер API + Telegram-бот + раздача статики в одном бинарнике). Потребляет ~15–25 МБ RAM, стартует за доли секунды и полностью совместим с текущей базой PostgreSQL (Neon) и фронтендом на 20 игр.
+Единый компилируемый Go-сервис (веб-сервер API + Telegram-бот + раздача статики в одном бинарнике). Потребляет ~15–25 МБ RAM, стартует за доли секунды и полностью совместим с базой PostgreSQL (Neon).
 
-## Структура проекта
+## Что нового в v4.0
 
-- `main.go` — HTTP-сервер (`net/http` Go 1.22+), GZip-сжатие, CORS, кэширование статики, graceful shutdown.
-- `config.go` — загрузка переменных окружения, очистка Neon `channel_binding=`, расчёт секретного токена webhook.
-- `db.go` — пул `pgxpool` (`pgx/v5`), автоматическая миграция таблиц, `CHECK`-ограничения, индексы и таблица `transactions`.
-- `auth.go` — проверка подписи WebApp HMAC-SHA256 + `auth_date`, авторизация админа и per-user rate limiter с автоочисткой.
-- `helpers.go` — криптостойкий ГСЧ (`crypto/rand`), арифметика в целых центах (`int64`), безопасный парсинг карт.
-- `games_instant.go` — 16 мгновенных игр (включая мульти-шариковый Плинко 1–50 шариков).
-- `games_session.go` — 4 сессионные игры (Мины, Краш с надёжным авто-кэшаутом, Башня, Блэкджек 21) с единым порядком блокировок `FOR UPDATE`.
-- `api.go` — `/health`, `/api/me`, `/api/leaderboard`, `/api/withdraw`, `/api/stars/invoice`, админ API.
-- `bot.go` — встроенный Telegram-бот (Webhook на `/tg/webhook` по умолчанию + Polling для локальной разработки), приём Telegram Stars (`XTR`), вывод средств и `/users`.
-- `static/` — `index.html`, `styles.css`, `script.js` (v3.1).
-- `Dockerfile` — многоступенчатая сборка под Render / VPS.
+- **Векторная SVG-графика (`static/icons.js`):** кастомные SVG-иконки вместо эмодзи во всём интерфейсе и играх.
+- **HiDPI / Retina рендеринг:** чёткие канвасы (до `3x` DPR) в Краше, Колесе Фортуны и Плинко.
+- **Правила всех 21 игр:** кнопка «Правила» в шапке каждой игры с RTP, описанием механики и лимитами.
+- **Новая игра Chicken Road:** 4 сложности (Легко / Средне / Хард / Экстрим), до 240.64x, RTP 94%, таблица `chicken_games`.
+- **Мгновенный вывод в Краше:** `crashCache`, быстрая HMAC-проверка `authUserIDOnly`, фиксация `clickTime` до БД, 1 атомарный SQL-запрос (CTE) и синхронизация `server_time`.
+- **Sugar Rush 7×7 Слоты:** кластеры от 5 конфет, каскадные падения (Tumble) и множители на клетках до 128x (RTP ~94.8%).
+- **Персонал и права доступа (RBAC):** таблица `staff`, добавление и редактирование сотрудников по Telegram ID с 4 правами (`view_stats`, `manage_balance`, `manage_withdrawals`, `manage_staff`).
 
-## Деплой на Render (2 способа)
+- **Панель управления главного админа (`v4.1`):** защищена паролем (по умолчанию `594431`, задаётся через `OWNER_PANEL_PIN`), позволяет в реальном времени включать/выключать и менять лимиты `MAX_BET`, `MAX_WIN`, выводы, мин. сумму вывода, режим техработ и просматривать полный журнал действий персонала (`staff_audit_logs`).
 
-### Способ 1 — Native Go (без Docker)
-1. Загрузите файлы из архива в корень GitHub-репозитория.
-2. В Render создайте Web Service с Runtime = **Go** (или переключите текущий).
-3. **Build Command:** `go mod tidy && go build -ldflags="-s -w" -o server .`
-4. **Start Command:** `./server`
-5. **Health Check Path:** `/health`
-6. Задайте переменные окружения: `BOT_TOKEN`, `DATABASE_URL`, `ADMIN_ID`, `WEBAPP_URL`.
+## Деплой на Render (Go)
 
-### Способ 2 — Docker (если оставляете старый сервис на Render)
-1. Переключите Runtime на **Docker** — Render автоматически подхватит `Dockerfile`.
-2. Задайте те же переменные окружения и **Health Check Path:** `/health`.
-
-## Локальный запуск
-```bash
-export BOT_TOKEN=...
-export DATABASE_URL=...
-export DEV_MODE=1
-export BOT_MODE=polling
-go mod tidy && go run .
-```
+1. Загрузите файлы из архива в корень GitHub-репозитория одним коммитом.
+2. **Build Command:** `go mod tidy && go build -ldflags="-s -w" -o server .`
+3. **Start Command:** `./server`
+4. **Health Check Path:** `/health`
+5. **Environment:** `BOT_TOKEN`, `DATABASE_URL`, `ADMIN_ID`, `WEBAPP_URL`.

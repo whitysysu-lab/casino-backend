@@ -151,6 +151,35 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Active Chicken Road
+	var activeChicken map[string]any
+	{
+		var betCents int64
+		var diff string
+		var step int
+		err := s.pool.QueryRow(
+			ctx,
+			`SELECT bet_cents, difficulty, step FROM chicken_games WHERE user_id = $1 AND active = 1`,
+			uid,
+		).Scan(&betCents, &diff, &step)
+		if err == nil {
+			cfg, ok := chickenConfigs[diff]
+			if !ok {
+				cfg = chickenConfigs["medium"]
+			}
+			mult := chickenMultiplier(diff, step)
+			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			activeChicken = map[string]any{
+				"bet":           toDollars(betCents),
+				"difficulty":    diff,
+				"step":          step,
+				"max_steps":     cfg.maxSteps,
+				"multiplier":    mult,
+				"potential_win": toDollars(potCents),
+			}
+		}
+	}
+
 	// Active Blackjack
 	var activeBJ map[string]any
 	{
@@ -206,6 +235,8 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		hiloCard = 7
 	}
 
+	perms := s.getUserPermissions(ctx, uid)
+	st := s.getSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user_id":          uid,
 		"username":         freshUser.Username,
@@ -213,13 +244,25 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		"games_played":     freshUser.GamesPlayed,
 		"total_won":        toDollars(freshUser.TotalWonCents),
 		"hilo_card":        hiloCard,
-		"limits":           map[string]float64{"max_bet": s.cfg.MaxBetUSD, "max_win": s.cfg.MaxWinUSD},
+		"limits": map[string]any{
+			"max_bet":                 st.MaxBetUSD,
+			"max_win":                 st.MaxWinUSD,
+			"max_bet_enabled":         st.MaxBetEnabled,
+			"max_win_enabled":         st.MaxWinEnabled,
+			"withdrawals_enabled":     st.WithdrawalsEnabled,
+			"min_withdraw":            st.MinWithdrawUSD,
+			"max_pending_withdrawals": st.MaxPendingWithdrawals,
+			"maintenance_mode":        st.MaintenanceMode,
+		},
 		"active_mines":     activeMines,
 		"active_crash":     activeCrash,
 		"active_tower":     activeTower,
 		"active_blackjack": activeBJ,
+		"active_chicken":   activeChicken,
 		"withdrawals":      withdrawals,
-		"is_admin":         s.cfg.AdminID != 0 && uid == s.cfg.AdminID,
+		"is_admin":         len(perms) > 0,
+		"is_owner":         s.isOwner(uid),
+		"permissions":      perms,
 	})
 }
 
@@ -284,8 +327,17 @@ func (s *Server) handleWithdraw(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount < 1.0 || req.Amount > 100000.0 {
-		writeError(w, http.StatusBadRequest, "Минимальная сумма вывода — $1.00")
+	st := s.getSettings()
+	if !st.WithdrawalsEnabled {
+		writeError(w, http.StatusServiceUnavailable, "Вывод средств временно приостановлен администрацией")
+		return
+	}
+	minWD := st.MinWithdrawUSD
+	if minWD < 0.1 {
+		minWD = 1.0
+	}
+	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount < minWD || req.Amount > 100000.0 {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Минимальная сумма вывода — $%.2f", minWD))
 		return
 	}
 	details := strings.TrimSpace(req.Details)
@@ -295,8 +347,8 @@ func (s *Server) handleWithdraw(w http.ResponseWriter, r *http.Request) {
 	}
 
 	amountCents := toCents(req.Amount)
-	if amountCents < 100 {
-		writeError(w, http.StatusBadRequest, "Минимальная сумма вывода — $1.00")
+	if amountCents < toCents(minWD) {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Минимальная сумма вывода — $%.2f", minWD))
 		return
 	}
 
@@ -323,7 +375,7 @@ func (s *Server) handleWithdraw(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if pendingCnt >= s.cfg.MaxPendingWithdrawals {
+	if pendingCnt >= st.MaxPendingWithdrawals {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("У вас уже есть %d активные заявки на вывод. Дождитесь их обработки.", pendingCnt))
 		return
 	}
@@ -405,100 +457,57 @@ func (s *Server) handleStarsInvoice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"invoice_url": invoiceURL})
 }
 
-// ==================== АДМИН-ПАНЕЛЬ ====================
+// ==================== АДМИН-ПАНЕЛЬ И ПЕРСОНАЛ (RBAC) ====================
 
 func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if _, err := s.requireAdmin(ctx, r); err != nil {
-		writeHandledError(w, err)
-		return
-	}
-
-	var usersCount, totalGames int64
-	var totalBalCents, totalWageredCents, totalWonCents int64
-	err := s.pool.QueryRow(
-		ctx,
-		`SELECT
-			COUNT(*)::BIGINT,
-			COALESCE(SUM(balance_cents), 0)::BIGINT,
-			COALESCE(SUM(games_played), 0)::BIGINT,
-			COALESCE(SUM(total_wagered_cents), 0)::BIGINT,
-			COALESCE(SUM(total_won_cents), 0)::BIGINT
-		 FROM users`,
-	).Scan(&usersCount, &totalBalCents, &totalGames, &totalWageredCents, &totalWonCents)
+	_, perms, err := s.requirePermission(ctx, r, "")
 	if err != nil {
 		writeHandledError(w, err)
 		return
 	}
 
-	var totalStars, totalDepCents int64
-	if err := s.pool.QueryRow(ctx, `SELECT COALESCE(SUM(stars), 0)::BIGINT, COALESCE(SUM(amount_cents), 0)::BIGINT FROM payments`).Scan(&totalStars, &totalDepCents); err != nil {
-		writeHandledError(w, err)
-		return
-	}
-
-	var approvedCents, pendingCents int64
-	if err := s.pool.QueryRow(
-		ctx,
-		`SELECT
-			COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_cents ELSE 0 END), 0)::BIGINT,
-			COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END), 0)::BIGINT
-		 FROM withdrawals`,
-	).Scan(&approvedCents, &pendingCents); err != nil {
-		writeHandledError(w, err)
-		return
-	}
-
-	pendingList := make([]map[string]any, 0)
-	pRows, err := s.pool.Query(
-		ctx,
-		`SELECT id, user_id, COALESCE(username, 'Игрок'), amount_cents, details, status
-		 FROM withdrawals WHERE status = 'pending' ORDER BY id DESC LIMIT 30`,
-	)
-	if err == nil {
-		defer pRows.Close()
-		for pRows.Next() {
-			var id, uid, amt int64
-			var uname, details, status string
-			if pRows.Scan(&id, &uid, &uname, &amt, &details, &status) == nil {
-				pendingList = append(pendingList, map[string]any{
-					"id":       id,
-					"user_id":  uid,
-					"username": uname,
-					"amount":   toDollars(amt),
-					"details":  details,
-					"status":   status,
-				})
-			}
-		}
-	}
-
+	var statsObj map[string]any
 	usersList := make([]map[string]any, 0)
-	uRows, err := s.pool.Query(
-		ctx,
-		`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, games_played, total_won_cents
-		 FROM users ORDER BY balance_cents DESC LIMIT 50`,
-	)
-	if err == nil {
-		defer uRows.Close()
-		for uRows.Next() {
-			var uid, bal, won int64
-			var uname string
-			var gp int
-			if uRows.Scan(&uid, &uname, &bal, &gp, &won) == nil {
-				usersList = append(usersList, map[string]any{
-					"user_id":      uid,
-					"username":     uname,
-					"balance":      toDollars(bal),
-					"games_played": gp,
-					"total_won":    toDollars(won),
-				})
-			}
-		}
-	}
+	pendingList := make([]map[string]any, 0)
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"stats": map[string]any{
+	if containsString(perms, "view_stats") {
+		var usersCount, totalGames int64
+		var totalBalCents, totalWageredCents, totalWonCents int64
+		err := s.pool.QueryRow(
+			ctx,
+			`SELECT
+				COUNT(*)::BIGINT,
+				COALESCE(SUM(balance_cents), 0)::BIGINT,
+				COALESCE(SUM(games_played), 0)::BIGINT,
+				COALESCE(SUM(total_wagered_cents), 0)::BIGINT,
+				COALESCE(SUM(total_won_cents), 0)::BIGINT
+			 FROM users`,
+		).Scan(&usersCount, &totalBalCents, &totalGames, &totalWageredCents, &totalWonCents)
+		if err != nil {
+			writeHandledError(w, err)
+			return
+		}
+
+		var totalStars, totalDepCents int64
+		if err := s.pool.QueryRow(ctx, `SELECT COALESCE(SUM(stars), 0)::BIGINT, COALESCE(SUM(amount_cents), 0)::BIGINT FROM payments`).Scan(&totalStars, &totalDepCents); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+
+		var approvedCents, pendingCents int64
+		if err := s.pool.QueryRow(
+			ctx,
+			`SELECT
+				COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_cents ELSE 0 END), 0)::BIGINT,
+				COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_cents ELSE 0 END), 0)::BIGINT
+			 FROM withdrawals`,
+		).Scan(&approvedCents, &pendingCents); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+
+		statsObj = map[string]any{
 			"users_count":          usersCount,
 			"total_balance":        toDollars(totalBalCents),
 			"total_games":          totalGames,
@@ -509,7 +518,60 @@ func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 			"total_deposited":      toDollars(totalDepCents),
 			"total_withdrawn":      toDollars(approvedCents),
 			"pending_withdraw_sum": toDollars(pendingCents),
-		},
+		}
+
+		uRows, err := s.pool.Query(
+			ctx,
+			`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, games_played, total_won_cents
+			 FROM users ORDER BY balance_cents DESC LIMIT 50`,
+		)
+		if err == nil {
+			defer uRows.Close()
+			for uRows.Next() {
+				var uid, bal, won int64
+				var uname string
+				var gp int
+				if uRows.Scan(&uid, &uname, &bal, &gp, &won) == nil {
+					usersList = append(usersList, map[string]any{
+						"user_id":      uid,
+						"username":     uname,
+						"balance":      toDollars(bal),
+						"games_played": gp,
+						"total_won":    toDollars(won),
+					})
+				}
+			}
+		}
+	}
+
+	if containsString(perms, "manage_withdrawals") {
+		pRows, err := s.pool.Query(
+			ctx,
+			`SELECT id, user_id, COALESCE(username, 'Игрок'), amount_cents, details, status
+			 FROM withdrawals WHERE status = 'pending' ORDER BY id DESC LIMIT 30`,
+		)
+		if err == nil {
+			defer pRows.Close()
+			for pRows.Next() {
+				var id, uid, amt int64
+				var uname, details, status string
+				if pRows.Scan(&id, &uid, &uname, &amt, &details, &status) == nil {
+					pendingList = append(pendingList, map[string]any{
+						"id":       id,
+						"user_id":  uid,
+						"username": uname,
+						"amount":   toDollars(amt),
+						"details":  details,
+						"status":   status,
+					})
+				}
+			}
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"permissions":         perms,
+		"stats":               statsObj,
 		"pending_withdrawals": pendingList,
 		"users":               usersList,
 	})
@@ -523,7 +585,7 @@ type adminBalanceReq struct {
 
 func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	admin, err := s.requireAdmin(ctx, r)
+	admin, _, err := s.requirePermission(ctx, r, "manage_balance")
 	if err != nil {
 		writeHandledError(w, err)
 		return
@@ -580,7 +642,7 @@ func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if err := logTransaction(ctx, tx, req.TargetUserID, "admin_"+req.Mode, delta, newBal, fmt.Sprintf("by_admin:%d", admin.UserID)); err != nil {
+	if err := logTransaction(ctx, tx, req.TargetUserID, "admin_"+req.Mode, delta, newBal, fmt.Sprintf("by_staff:%d", admin.UserID)); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -588,6 +650,15 @@ func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+
+	s.logStaffAction(
+		ctx,
+		admin.UserID,
+		admin.Username,
+		"balance_"+req.Mode,
+		req.TargetUserID,
+		fmt.Sprintf("Сумма $%.2f: $%.2f → $%.2f", toDollars(amountCents), toDollars(cur), toDollars(newBal)),
+	)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user_id": req.TargetUserID,
@@ -602,7 +673,8 @@ type adminWithdrawHandleReq struct {
 
 func (s *Server) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if _, err := s.requireAdmin(ctx, r); err != nil {
+	actor, _, err := s.requirePermission(ctx, r, "manage_withdrawals")
+	if err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -623,6 +695,15 @@ func (s *Server) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.logStaffAction(
+		ctx,
+		actor.UserID,
+		actor.Username,
+		"withdraw_"+req.Action,
+		res.UserID,
+		fmt.Sprintf("Заявка #%d на $%.2f (%s)", res.WDID, res.USD, req.Action),
+	)
+
 	s.runAsync(func() {
 		s.tgSendMessage(res.UserID, res.UserMsg, "", nil)
 	})
@@ -632,4 +713,340 @@ func (s *Server) handleAdminWithdraw(w http.ResponseWriter, r *http.Request) {
 		"wd_id":  req.WDID,
 		"action": req.Action,
 	})
+}
+
+func (s *Server) handleAdminStaffList(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if _, _, err := s.requirePermission(ctx, r, "manage_staff"); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	list := make([]map[string]any, 0)
+	if s.cfg.AdminID != 0 {
+		ownerName := "Владелец"
+		var dbName string
+		if s.pool.QueryRow(ctx, `SELECT COALESCE(username, '') FROM users WHERE user_id = $1`, s.cfg.AdminID).Scan(&dbName) == nil && dbName != "" {
+			ownerName = dbName
+		}
+		list = append(list, map[string]any{
+			"user_id":     s.cfg.AdminID,
+			"username":    ownerName,
+			"role_name":   "Владелец",
+			"permissions": allAdminPermissions,
+			"is_owner":    true,
+		})
+	}
+
+	rows, err := s.pool.Query(
+		ctx,
+		`SELECT st.user_id, COALESCE(u.username, ''), st.role_name, st.permissions
+		 FROM staff st
+		 LEFT JOIN users u ON u.user_id = st.user_id
+		 ORDER BY st.created_at ASC`,
+	)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var uid int64
+		var uname, roleName, permsRaw string
+		if rows.Scan(&uid, &uname, &roleName, &permsRaw) != nil {
+			continue
+		}
+		if s.isOwner(uid) {
+			continue
+		}
+		var perms []string
+		_ = json.Unmarshal([]byte(permsRaw), &perms)
+		perms = sanitizePermissions(perms)
+		if uname == "" {
+			uname = fmt.Sprintf("ID %d", uid)
+		}
+		list = append(list, map[string]any{
+			"user_id":     uid,
+			"username":    uname,
+			"role_name":   roleName,
+			"permissions": perms,
+			"is_owner":    false,
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"staff":           list,
+		"all_permissions": allAdminPermissions,
+	})
+}
+
+type adminStaffSaveReq struct {
+	UserID      int64    `json:"user_id"`
+	RoleName    string   `json:"role_name"`
+	Permissions []string `json:"permissions"`
+}
+
+func (s *Server) handleAdminStaffSave(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	actor, actorPerms, err := s.requirePermission(ctx, r, "manage_staff")
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var req adminStaffSaveReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if req.UserID <= 0 {
+		writeError(w, http.StatusBadRequest, "Укажите корректный Telegram ID")
+		return
+	}
+	if s.isOwner(req.UserID) {
+		writeError(w, http.StatusBadRequest, "Нельзя изменить права владельца")
+		return
+	}
+	if !s.isOwner(actor.UserID) && req.UserID == actor.UserID {
+		writeError(w, http.StatusForbidden, "Нельзя изменять собственные права доступа")
+		return
+	}
+	roleName := strings.TrimSpace(req.RoleName)
+	if roleName == "" {
+		roleName = "Модератор"
+	}
+	runes := []rune(roleName)
+	if len(runes) > 40 {
+		roleName = string(runes[:40])
+	}
+	perms := sanitizePermissions(req.Permissions)
+	if len(perms) == 0 {
+		writeError(w, http.StatusBadRequest, "Выберите хотя бы одну функцию для сотрудника")
+		return
+	}
+	if !s.isOwner(actor.UserID) {
+		for _, p := range perms {
+			if !containsString(actorPerms, p) {
+				writeError(w, http.StatusForbidden, "Нельзя выдать право, которого нет у вас")
+				return
+			}
+		}
+	}
+	permsJSON, _ := json.Marshal(perms)
+
+	_, err = s.pool.Exec(
+		ctx,
+		`INSERT INTO staff (user_id, role_name, permissions, added_by)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (user_id) DO UPDATE SET
+		     role_name = EXCLUDED.role_name,
+		     permissions = EXCLUDED.permissions,
+		     added_by = EXCLUDED.added_by`,
+		req.UserID, roleName, string(permsJSON), actor.UserID,
+	)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	s.logStaffAction(
+		ctx,
+		actor.UserID,
+		actor.Username,
+		"staff_save",
+		req.UserID,
+		fmt.Sprintf("Роль: %s • Права: %s", roleName, strings.Join(perms, ", ")),
+	)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"user_id":     req.UserID,
+		"role_name":   roleName,
+		"permissions": perms,
+	})
+}
+
+type adminStaffDeleteReq struct {
+	UserID int64 `json:"user_id"`
+}
+
+func (s *Server) handleAdminStaffDelete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	actor, _, err := s.requirePermission(ctx, r, "manage_staff")
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var req adminStaffDeleteReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if req.UserID <= 0 {
+		writeError(w, http.StatusBadRequest, "Укажите корректный Telegram ID")
+		return
+	}
+	if s.isOwner(req.UserID) {
+		writeError(w, http.StatusBadRequest, "Нельзя удалить владельца")
+		return
+	}
+	if !s.isOwner(actor.UserID) && req.UserID == actor.UserID {
+		writeError(w, http.StatusForbidden, "Нельзя удалить самого себя")
+		return
+	}
+
+	if _, err := s.pool.Exec(ctx, `DELETE FROM staff WHERE user_id = $1`, req.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	s.logStaffAction(ctx, actor.UserID, actor.Username, "staff_delete", req.UserID, "Удалён из персонала")
+
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "user_id": req.UserID})
+}
+
+
+// ==================== ПАНЕЛЬ УПРАВЛЕНИЯ ГЛАВНОГО АДМИНА (OWNER + PIN) ====================
+
+type ownerVerifyReq struct {
+	Pin string `json:"pin"`
+}
+
+func (s *Server) handleOwnerVerify(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if !s.isOwner(u.UserID) {
+		writeError(w, http.StatusForbidden, "Доступ только для главного администратора")
+		return
+	}
+
+	var req ownerVerifyReq
+	_ = decodeJSON(r, &req)
+	pin := strings.TrimSpace(req.Pin)
+	if pin == "" {
+		pin = strings.TrimSpace(r.Header.Get("X-Owner-Pin"))
+	}
+	if err := s.verifyOwnerPinValue(u.UserID, pin); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"settings": s.getSettings(),
+	})
+}
+
+func (s *Server) handleOwnerGetSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if _, err := s.requireOwnerWithPin(ctx, r); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"settings": s.getSettings(),
+	})
+}
+
+func (s *Server) handleOwnerUpdateSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	owner, err := s.requireOwnerWithPin(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var req RuntimeSettings
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	if math.IsNaN(req.MaxBetUSD) || math.IsInf(req.MaxBetUSD, 0) || req.MaxBetUSD < 0.1 || req.MaxBetUSD > 1000000 {
+		writeError(w, http.StatusBadRequest, "Макс. ставка должна быть от $0.10 до $1 000 000")
+		return
+	}
+	if math.IsNaN(req.MaxWinUSD) || math.IsInf(req.MaxWinUSD, 0) || req.MaxWinUSD < 1.0 || req.MaxWinUSD > 10000000 {
+		writeError(w, http.StatusBadRequest, "Макс. выигрыш должен быть от $1.00 до $10 000 000")
+		return
+	}
+	if math.IsNaN(req.MinWithdrawUSD) || math.IsInf(req.MinWithdrawUSD, 0) || req.MinWithdrawUSD < 0.1 || req.MinWithdrawUSD > 100000 {
+		writeError(w, http.StatusBadRequest, "Мин. вывод должен быть от $0.10 до $100 000")
+		return
+	}
+	if req.MaxPendingWithdrawals < 1 || req.MaxPendingWithdrawals > 20 {
+		writeError(w, http.StatusBadRequest, "Лимит активных заявок на вывод — от 1 до 20")
+		return
+	}
+
+	req.MaxBetUSD = round2(req.MaxBetUSD)
+	req.MaxWinUSD = round2(req.MaxWinUSD)
+	req.MinWithdrawUSD = round2(req.MinWithdrawUSD)
+
+	if err := s.saveRuntimeSettings(ctx, req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	summary := fmt.Sprintf(
+		"MaxBet:%v($%.2f) • MaxWin:%v($%.2f) • Выводы:%v(мин $%.2f, лимит %d) • Техработы:%v",
+		req.MaxBetEnabled, req.MaxBetUSD,
+		req.MaxWinEnabled, req.MaxWinUSD,
+		req.WithdrawalsEnabled, req.MinWithdrawUSD, req.MaxPendingWithdrawals,
+		req.MaintenanceMode,
+	)
+	s.logStaffAction(ctx, owner.UserID, owner.Username, "settings_update", 0, summary)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":       true,
+		"settings": s.getSettings(),
+	})
+}
+
+func (s *Server) handleOwnerAuditLogs(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if _, err := s.requireOwnerWithPin(ctx, r); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	rows, err := s.pool.Query(
+		ctx,
+		`SELECT id, actor_id, actor_name, action, target_id, details, created_at
+		 FROM staff_audit_logs
+		 ORDER BY id DESC
+		 LIMIT 100`,
+	)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer rows.Close()
+
+	logs := make([]map[string]any, 0, 50)
+	for rows.Next() {
+		var id, actorID, targetID int64
+		var actorName, action, details string
+		var createdAt time.Time
+		if rows.Scan(&id, &actorID, &actorName, &action, &targetID, &details, &createdAt) != nil {
+			continue
+		}
+		logs = append(logs, map[string]any{
+			"id":         id,
+			"actor_id":   actorID,
+			"actor_name": actorName,
+			"action":     action,
+			"target_id":  targetID,
+			"details":    details,
+			"created_at": createdAt.Format("02.01 15:04:05"),
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"logs": logs})
 }

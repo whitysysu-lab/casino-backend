@@ -32,6 +32,19 @@ type WithdrawalDecision struct {
 	UserMsg     string
 }
 
+type RuntimeSettings struct {
+	MaxBetEnabled         bool    `json:"max_bet_enabled"`
+	MaxBetUSD             float64 `json:"max_bet_usd"`
+	MaxBetCents           int64   `json:"-"`
+	MaxWinEnabled         bool    `json:"max_win_enabled"`
+	MaxWinUSD             float64 `json:"max_win_usd"`
+	MaxWinCents           int64   `json:"-"`
+	WithdrawalsEnabled    bool    `json:"withdrawals_enabled"`
+	MinWithdrawUSD        float64 `json:"min_withdraw_usd"`
+	MaxPendingWithdrawals int     `json:"max_pending_withdrawals"`
+	MaintenanceMode       bool    `json:"maintenance_mode"`
+}
+
 func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
@@ -95,6 +108,42 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 			dealer_hand TEXT NOT NULL,
 			active INTEGER NOT NULL DEFAULT 1
 		);`,
+		`CREATE TABLE IF NOT EXISTS chicken_games (
+			user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+			bet_cents BIGINT NOT NULL CHECK (bet_cents > 0),
+			difficulty TEXT NOT NULL,
+			step INTEGER NOT NULL DEFAULT 0,
+			crash_step INTEGER NOT NULL,
+			active INTEGER NOT NULL DEFAULT 1
+		);`,
+		`CREATE TABLE IF NOT EXISTS staff (
+			user_id BIGINT PRIMARY KEY,
+			role_name TEXT NOT NULL DEFAULT 'Модератор',
+			permissions TEXT NOT NULL DEFAULT '[]',
+			added_by BIGINT NOT NULL DEFAULT 0,
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS casino_settings (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			max_bet_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			max_bet_usd DOUBLE PRECISION NOT NULL DEFAULT 100.0,
+			max_win_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			max_win_usd DOUBLE PRECISION NOT NULL DEFAULT 1000.0,
+			withdrawals_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			min_withdraw_usd DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+			max_pending_withdrawals INTEGER NOT NULL DEFAULT 2,
+			maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS staff_audit_logs (
+			id BIGSERIAL PRIMARY KEY,
+			actor_id BIGINT NOT NULL,
+			actor_name TEXT NOT NULL DEFAULT '',
+			action TEXT NOT NULL,
+			target_id BIGINT NOT NULL DEFAULT 0,
+			details TEXT NOT NULL DEFAULT '',
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);`,
 		`CREATE TABLE IF NOT EXISTS withdrawals (
 			id SERIAL PRIMARY KEY,
 			user_id BIGINT NOT NULL,
@@ -138,6 +187,7 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 		`CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments (user_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON transactions (user_id, id DESC);`,
 		`CREATE INDEX IF NOT EXISTS idx_users_leaderboard ON users (total_won_cents DESC, balance_cents DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_staff_audit_id ON staff_audit_logs (id DESC);`,
 	}
 
 	for _, q := range migrations {
@@ -162,6 +212,9 @@ func logTransaction(ctx context.Context, tx pgx.Tx, userID int64, kind string, a
 }
 
 func (s *Server) settleInstantGame(ctx context.Context, userID, betCents, winCents int64, gameName string, gamesInc int) (int64, int64, error) {
+	if err := s.checkMaintenance(ctx, userID); err != nil {
+		return 0, 0, err
+	}
 	if err := s.limiter.Allow("play", userID, 45, 10*time.Second); err != nil {
 		return 0, 0, err
 	}
@@ -272,4 +325,103 @@ func (s *Server) handleWithdrawalDecision(ctx context.Context, wdID int64, actio
 		StatusText:  statusText,
 		UserMsg:     userMsg,
 	}, nil
+}
+
+
+func (s *Server) defaultRuntimeSettings() RuntimeSettings {
+	return RuntimeSettings{
+		MaxBetEnabled:         true,
+		MaxBetUSD:             s.cfg.MaxBetUSD,
+		MaxBetCents:           s.cfg.MaxBetCents,
+		MaxWinEnabled:         true,
+		MaxWinUSD:             s.cfg.MaxWinUSD,
+		MaxWinCents:           s.cfg.MaxWinCents,
+		WithdrawalsEnabled:    true,
+		MinWithdrawUSD:        1.0,
+		MaxPendingWithdrawals: s.cfg.MaxPendingWithdrawals,
+		MaintenanceMode:       false,
+	}
+}
+
+func (s *Server) getSettings() RuntimeSettings {
+	s.settingsMu.RLock()
+	st := s.settings
+	s.settingsMu.RUnlock()
+	return st
+}
+
+func (s *Server) setSettings(st RuntimeSettings) {
+	st.MaxBetCents = toCents(st.MaxBetUSD)
+	st.MaxWinCents = toCents(st.MaxWinUSD)
+	s.settingsMu.Lock()
+	s.settings = st
+	s.settingsMu.Unlock()
+}
+
+func (s *Server) loadRuntimeSettings(ctx context.Context) {
+	def := s.defaultRuntimeSettings()
+	_, _ = s.pool.Exec(
+		ctx,
+		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode)
+		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)
+		 ON CONFLICT (id) DO NOTHING`,
+		def.MaxBetEnabled, def.MaxBetUSD, def.MaxWinEnabled, def.MaxWinUSD,
+		def.WithdrawalsEnabled, def.MinWithdrawUSD, def.MaxPendingWithdrawals, def.MaintenanceMode,
+	)
+
+	var st RuntimeSettings
+	err := s.pool.QueryRow(
+		ctx,
+		`SELECT max_bet_enabled, max_bet_usd, max_win_enabled, max_win_usd,
+		        withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode
+		 FROM casino_settings WHERE id = 1`,
+	).Scan(
+		&st.MaxBetEnabled, &st.MaxBetUSD, &st.MaxWinEnabled, &st.MaxWinUSD,
+		&st.WithdrawalsEnabled, &st.MinWithdrawUSD, &st.MaxPendingWithdrawals, &st.MaintenanceMode,
+	)
+	if err != nil {
+		log.Printf("[WARN] loadRuntimeSettings fallback to defaults: %v", err)
+		s.setSettings(def)
+		return
+	}
+	s.setSettings(st)
+}
+
+func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) error {
+	_, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, updated_at)
+		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+		 ON CONFLICT (id) DO UPDATE SET
+		     max_bet_enabled = EXCLUDED.max_bet_enabled,
+		     max_bet_usd = EXCLUDED.max_bet_usd,
+		     max_win_enabled = EXCLUDED.max_win_enabled,
+		     max_win_usd = EXCLUDED.max_win_usd,
+		     withdrawals_enabled = EXCLUDED.withdrawals_enabled,
+		     min_withdraw_usd = EXCLUDED.min_withdraw_usd,
+		     max_pending_withdrawals = EXCLUDED.max_pending_withdrawals,
+		     maintenance_mode = EXCLUDED.maintenance_mode,
+		     updated_at = CURRENT_TIMESTAMP`,
+		st.MaxBetEnabled, st.MaxBetUSD, st.MaxWinEnabled, st.MaxWinUSD,
+		st.WithdrawalsEnabled, st.MinWithdrawUSD, st.MaxPendingWithdrawals, st.MaintenanceMode,
+	)
+	if err != nil {
+		return err
+	}
+	s.setSettings(st)
+	return nil
+}
+
+func (s *Server) logStaffAction(ctx context.Context, actorID int64, actorName, action string, targetID int64, details string) {
+	if actorName == "" {
+		actorName = fmt.Sprintf("ID %d", actorID)
+	}
+	if _, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO staff_audit_logs (actor_id, actor_name, action, target_id, details)
+		 VALUES ($1, $2, $3, $4, $5)`,
+		actorID, actorName, action, targetID, details,
+	); err != nil {
+		log.Printf("[WARN] logStaffAction(%s, actor=%d): %v", action, actorID, err)
+	}
 }
