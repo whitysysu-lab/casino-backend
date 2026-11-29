@@ -233,12 +233,13 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/play/penalty_series/kick", s.handlePenaltySeriesKick)
 	mux.HandleFunc("POST /api/play/penalty_series/cashout", s.handlePenaltySeriesCashout)
 
-	// v6.0: Общий синхронный Краш (2 ставки), Гонки 2 машин + Полиция, PvP-комнаты
+	// v6.0: Общий синхронный Краш (2 ставки), Street Chase (2 вертикальные машины + полиция), PvP-комнаты
 	mux.HandleFunc("GET /api/mp/crash/state", s.handleMPCrashState)
 	mux.HandleFunc("POST /api/mp/crash/bet", s.handleMPCrashBet)
 	mux.HandleFunc("POST /api/mp/crash/cashout", s.handleMPCrashCashout)
 	mux.HandleFunc("GET /api/mp/race/state", s.handleMPRaceState)
 	mux.HandleFunc("POST /api/mp/race/bet", s.handleMPRaceBet)
+	mux.HandleFunc("POST /api/mp/race/cashout", s.handleMPRaceCashout)
 	mux.HandleFunc("GET /api/pvp/list", s.handlePvPList)
 	mux.HandleFunc("POST /api/pvp/create", s.handlePvPCreate)
 	mux.HandleFunc("POST /api/pvp/join", s.handlePvPJoin)
@@ -260,7 +261,6 @@ func (s *Server) routes() http.Handler {
 
 	return s.securityAndCORSMiddleware(gzipMiddleware(mux))
 }
-
 
 func main() {
 	cfg, err := loadConfig()

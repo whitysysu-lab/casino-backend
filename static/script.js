@@ -14,7 +14,7 @@ const GAMES = [
   { id: "slots", name: "Sugar Rush", desc: "Кластеры 7×7 • споты до 128x", cat: "top", badge: "HIT" },
   { id: "crash", name: "Краш", desc: "Живой полёт и быстрый кэшаут", cat: "top", badge: "LIVE" },
   { id: "mines", name: "Мины", desc: "Авто-ход • показ бомб", cat: "top", badge: "TOP" },
-  { id: "plinko", name: "Плинко", desc: "Мульти-шарики до 22x", cat: "top" },
+  { id: "plinko", name: "Плинко", desc: "8–16 рядов • до 800x • Turbo", cat: "top" },
   { id: "roulette", name: "Рулетка", desc: "Европейская 0–36 • 34x", cat: "table", badge: "0–36" },
   { id: "tower", name: "Башня", desc: "8 этажей вверх", cat: "arcade" },
   { id: "wheel", name: "Колесо Фортуны", desc: "12 секторов до 3x", cat: "arcade" },
@@ -34,7 +34,7 @@ const GAMES = [
   { id: "sweetbonanza", name: "Sweet Bonanza", desc: "6×5 • Бомбы до 100x • Бонуска", cat: "top", badge: "BONUS" },
   { id: "zeus", name: "Zeus Olympus", desc: "Молнии до 250x • Покупка бонуски", cat: "top", badge: "BONUS" },
   { id: "doghouse", name: "The Dog House", desc: "Липкие Wild 2x/3x • Бонуска", cat: "top", badge: "NEW" },
-  { id: "race", name: "Street Chase", desc: "2 машины + Полиция • Общий раунд", cat: "top", badge: "LIVE" },
+  { id: "race", name: "Street Chase", desc: "2 авто вертикально • Забери до ареста", cat: "top", badge: "LIVE" },
   { id: "pvp", name: "PvP Арена", desc: "Дуэли с реальными игроками", cat: "top", badge: "PVP" },
   { id: "cryptomines", name: "Crypto Mines", desc: "Токены vs Рагпулы • 5×5", cat: "arcade", badge: "NEW" },
   { id: "cryptomerge", name: "Crypto Merge", desc: "Слияние токенов до 85x", cat: "arcade", badge: "NEW" },
@@ -216,10 +216,11 @@ const GAME_RULES = {
     ]
   },
   race: {
-    rtp: "RTP 94.5%",
+    rtp: "RTP 95.0%",
     steps: [
-      "<strong>Синхронный заезд:</strong> все игроки ставят на один общий заезд в реальном времени.",
-      "<strong>3 исхода:</strong> Красный спорткар (<b>2.35×</b>), Зелёный спорткар (<b>2.35×</b>) или <b>Полиция задержит</b> обоих (<b>4.80×</b>)."
+      "<strong>2 машины вертикально:</strong> в каждом раунде Красное Авто #1 и Зелёное Авто #2 уходят от погони вверх по трассе, а множитель растёт от 1.00×.",
+      "<strong>Две ставки сразу:</strong> ставьте на Авто #1, на Авто #2 или одновременно на обе машины (с авто-выводом или ручным кэшаутом).",
+      "<strong>Независимое задержание:</strong> в любой момент полиция может задержать Авто #1 и/или Авто #2 — успейте забрать выигрыш до ареста выбранной машины!"
     ]
   },
   pvp: {
@@ -1004,7 +1005,7 @@ function betControlsHTML(btnText, fnName, onBetInput = "checkCapHint()") {
       </div>
       <div id="capWarn" class="cap-warn"></div>
     </div>
-    <button id="playBtn" class="action-btn" onclick="${fnName}()">${btnText}</button>
+    <button id="playBtn" class="action-btn" onclick="${String(fnName).includes('(') ? fnName : fnName + '()'}">${btnText}</button>
     <div id="gameResult" class="result-banner"></div>
   `;
 }
@@ -1032,8 +1033,13 @@ function checkCapHint() {
     const target = parseFloat(document.getElementById("limboTarget")?.value || 2);
     updateCapWarning(target);
   } else if (g === "plinko") {
-    const vals = PLINKO_BUCKETS[window._plinkoRisk || "medium"];
-    const cnt = getPlinkoBallsCount();
+    const pRows = window._pv6Rows || 8;
+    const pRisk = window._pv6Risk || window._plinkoRisk || "medium";
+    const vals = (typeof PLINKO_V6_BUCKETS !== "undefined" && PLINKO_V6_BUCKETS[pRows] && PLINKO_V6_BUCKETS[pRows][pRisk])
+      ? PLINKO_V6_BUCKETS[pRows][pRisk]
+      : (PLINKO_BUCKETS[pRisk] || PLINKO_BUCKETS.medium);
+    const pv6El = document.getElementById("pv6Balls");
+    const cnt = pv6El ? Math.max(1, Math.min(50, parseInt(pv6El.value || "1", 10) || 1)) : getPlinkoBallsCount();
     const betVal = parseFloat(document.getElementById("betInput")?.value) || 0;
     const el = document.getElementById("capWarn");
     if (el) {
@@ -1044,7 +1050,7 @@ function checkCapHint() {
         updateCapWarning(Math.max(...vals));
       }
     }
-    updatePlinkoBtnLabel();
+    if (!pv6El) updatePlinkoBtnLabel();
   } else if (g === "roulette") {
     const t = window._roulType;
     const m = (t === "green" || t === "number") ? 34 : (t.startsWith("dozen") ? 2.85 : 1.95);

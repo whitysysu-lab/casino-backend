@@ -94,6 +94,26 @@ function setupHiDPICanvas(canvas, cssHeight) {
   return { ctx, W: cssW, H: cssH, dpr };
 }
 
+function v6SafeBet() {
+  try {
+    return getBet();
+  } catch (e) {
+    showToast(e.message || "Введите корректную ставку", "error");
+    showBanner("gameResult", "lose", e.message || "Введите корректную ставку");
+    return null;
+  }
+}
+
+function v6SafeBet() {
+  try {
+    return getBet();
+  } catch (e) {
+    showToast(e.message || "Введите корректную ставку", "error");
+    showBanner("gameResult", "lose", e.message || "Введите корректную ставку");
+    return null;
+  }
+}
+
 function cleanupV6() {
   if (v6PollTimer) {
     clearInterval(v6PollTimer);
@@ -234,7 +254,6 @@ function renderSugarRushV6(box, histHtml) {
     </div>
     ${betControlsHTML("КРУТИТЬ SUGAR RUSH", "playSugarV6('normal')", "syncV6BuyCost()")}
     ${v6BonusBarHTML("playSugarV6")}
-    <div id="gameResult" class="result-banner"></div>
   `;
   const init = Array.from({ length: 49 }, () => Math.floor(Math.random() * 7));
   drawSugarGridV6(init, new Array(49).fill(0), [], false);
@@ -279,7 +298,7 @@ async function animateSugarSpinV6(spinData, hitsState, labelPrefix) {
 
 async function playSugarV6(modeOverride) {
   if (v6SlotBusy) return;
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
   const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
@@ -363,7 +382,6 @@ function renderPayAnywhereSlotV6(box, histHtml, gameId, title, syms, playFn) {
     </div>
     ${betControlsHTML("КРУТИТЬ", `${playFn}('normal')`, "syncV6BuyCost()")}
     ${v6BonusBarHTML(playFn)}
-    <div id="gameResult" class="result-banner"></div>
   `;
   const init = Array.from({ length: 30 }, () => Math.floor(Math.random() * syms.length));
   drawPAGridV6(init, [], syms);
@@ -378,7 +396,7 @@ function drawPAGridV6(grid, hitIdx = [], syms = window._paSyms) {
 
 async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
   if (v6SlotBusy) return;
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
   const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
@@ -480,7 +498,6 @@ function renderDogHouseV6(box, histHtml) {
     </div>
     ${betControlsHTML("КРУТИТЬ DOG HOUSE", "playDogHouseV6('normal')", "syncV6BuyCost()")}
     ${v6BonusBarHTML("playDogHouseV6")}
-    <div id="gameResult" class="result-banner"></div>
   `;
   drawDogGridV6(Array.from({ length: 15 }, () => Math.floor(Math.random() * 9)), new Array(15).fill(0), []);
 }
@@ -501,7 +518,7 @@ function drawDogGridV6(grid, wilds, winCells) {
 
 async function playDogHouseV6(modeOverride) {
   if (v6SlotBusy) return;
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
   const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
@@ -820,7 +837,6 @@ function renderPlinkoV6(box, histHtml) {
       </div>
     </div>
     ${betControlsHTML("БРОСИТЬ ШАРИКИ", "playPlinkoV6()")}
-    <div id="gameResult" class="result-banner"></div>
   `;
   renderPlinkoBucketsV6();
   drawPlinkoCanvasV6(performance.now());
@@ -1098,7 +1114,7 @@ function runPlinkoAnimationV6(drops, rows, turbo) {
           if (t >= b.startTime + b.rows * b.msPerRow) {
             b.landed = true;
             triggerPlinkoBucketHit(b.bucket);
-            if (!turbo && i < 6) playSFX("click");
+            if (!turbo && i < 6) playSFX("tick");
           } else {
             remaining++;
           }
@@ -1127,7 +1143,7 @@ function runPlinkoAnimationV6(drops, rows, turbo) {
 
 async function playPlinkoV6() {
   if (plinkoV6Engine.busy) return;
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   let rows = window._pv6Rows || 8;
   const risk = window._pv6Risk || "medium";
@@ -1227,7 +1243,7 @@ function updatePenDots() {
 }
 
 async function startPenaltyV6() {
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   if (state.isDemo) {
     if (bet > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
@@ -1359,7 +1375,7 @@ function setCMCount(n) {
 }
 
 async function startCMV6() {
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   for (let i = 0; i < 25; i++) {
     const c = document.getElementById(`cmC-${i}`);
@@ -1488,7 +1504,7 @@ function drawMergeLadder() {
 }
 
 async function startMergeV6() {
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   if (state.isDemo) {
     if (bet > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
@@ -2133,7 +2149,6 @@ function renderMinecraftV6(box, histHtml) {
     </div>
 
     ${betControlsHTML("⛏️ ЗАПУСТИТЬ КИРКУ", "playMinecraftV6()")}
-    <div id="gameResult" class="result-banner"></div>
   `;
 }
 
@@ -2190,7 +2205,7 @@ function simMinecraftDemoV6(bet) {
 
 async function playMinecraftV6() {
   if (mcBusy) return;
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
 
   let data;
@@ -2272,7 +2287,7 @@ async function playMinecraftV6() {
       if (blkEl) blkEl.classList.add("broken-flash");
       spawnFloatTag("mcStage", `💥 Кирка сломалась!`);
     } else if (ev.payout > 0 && !mcTurbo) {
-      playSFX("click");
+      playSFX("tick");
     }
 
     if (trailEl) {
@@ -2355,7 +2370,7 @@ async function loadPvPRoomsV6() {
 
 async function createPvPRoomV6() {
   if (state.isDemo) { showToast("PvP-дуэли работают на реальный баланс (выключите ДЕМО)", "warn"); return; }
-  const bet = getBet();
+  const bet = v6SafeBet();
   if (!bet) return;
   try {
     const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: window._pvpType || "coinflip", bet }) });
