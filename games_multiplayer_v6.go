@@ -70,7 +70,7 @@ func generateSharedCrashPoint() float64 {
 }
 
 func (s *Server) startGlobalCrashLoop(ctx context.Context) {
-	ticker := time.NewTicker(100 * time.Millisecond)
+	ticker := time.NewTicker(50 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		select {
@@ -177,9 +177,13 @@ func (s *Server) handleMPCrashState(w http.ResponseWriter, r *http.Request) {
 		uid = u.UserID
 	}
 
+	now := time.Now()
 	h := s.mpCrash
 	h.mu.RLock()
-	elapsed := time.Since(h.phaseStart).Seconds()
+	elapsed := now.Sub(h.phaseStart).Seconds()
+	if elapsed < 0 {
+		elapsed = 0
+	}
 	timeLeftMs := 0
 	if h.phase == "betting" {
 		rem := 6.0 - elapsed
@@ -211,16 +215,21 @@ func (s *Server) handleMPCrashState(w http.ResponseWriter, r *http.Request) {
 	histCopy := make([]float64, len(h.history))
 	copy(histCopy, h.history)
 	resp := map[string]any{
-		"round_id":     h.roundID,
-		"phase":        h.phase,
-		"mult":         h.currentMult,
-		"elapsed":      round2(elapsed),
-		"time_left_ms": timeLeftMs,
-		"crash_point":  revealedCrash,
-		"history":      histCopy,
-		"bets":         betsList,
-		"my_bets":      myBets,
-		"players_cnt":  len(betsList),
+		"round_id":       h.roundID,
+		"phase":          h.phase,
+		"mult":           h.currentMult,
+		"elapsed":        round2(elapsed),
+		"time_left_ms":   timeLeftMs,
+		"server_time_ms": now.UnixMilli(),
+		"phase_start_ms": h.phaseStart.UnixMilli(),
+		"crash_speed":    crashSpeed,
+		"betting_sec":    6.0,
+		"crashed_sec":    3.5,
+		"crash_point":    revealedCrash,
+		"history":        histCopy,
+		"bets":           betsList,
+		"my_bets":        myBets,
+		"players_cnt":    len(betsList),
 	}
 	h.mu.RUnlock()
 
@@ -409,29 +418,49 @@ func (s *Server) handleMPCrashCashout(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ==================== 2. STREET CHASE (ГОНКА 2 МАШИН + ПОЛИЦИЯ) ====================
+// ==================== 2. STREET CHASE (2 ВЕРТИКАЛЬНЫЕ МАШИНЫ + НЕЗАВИСИМОЕ ЗАДЕРЖАНИЕ ПОЛИЦИЕЙ) ====================
+
+const raceSpeed = 0.09
 
 type raceBet struct {
-	UserID   int64   `json:"user_id"`
-	Username string  `json:"username"`
-	Pick     string  `json:"pick"`
-	BetCents int64   `json:"-"`
-	Bet      float64 `json:"bet"`
-	Won      bool    `json:"won"`
-	Win      float64 `json:"win"`
+	UserID      int64   `json:"user_id"`
+	Username    string  `json:"username"`
+	Car         int     `json:"car"`
+	Pick        string  `json:"pick"`
+	BetCents    int64   `json:"-"`
+	Bet         float64 `json:"bet"`
+	AutoCashout float64 `json:"auto_cashout"`
+	CashedOut   bool    `json:"cashed_out"`
+	CashoutMult float64 `json:"cashout_mult"`
+	Win         float64 `json:"win"`
+	Lost        bool    `json:"lost"`
+}
+
+type raceBetKey struct {
+	UserID int64
+	Car    int
+}
+
+type raceHistoryItem struct {
+	Car1 float64 `json:"car1"`
+	Car2 float64 `json:"car2"`
 }
 
 type GlobalRaceHub struct {
-	mu         sync.RWMutex
-	roundID    int64
-	phase      string
-	phaseStart time.Time
-	outcome    string
-	bustAt     float64
-	seed1      float64
-	seed2      float64
-	bets       []*raceBet
-	history    []string
+	mu              sync.RWMutex
+	roundID         int64
+	phase           string
+	phaseStart      time.Time
+	car1Bust        float64
+	car2Bust        float64
+	car1Mult        float64
+	car2Mult        float64
+	car1Busted      bool
+	car2Busted      bool
+	car1BustElapsed float64
+	car2BustElapsed float64
+	bets            map[raceBetKey]*raceBet
+	history         []raceHistoryItem
 }
 
 func newGlobalRaceHub() *GlobalRaceHub {
@@ -439,24 +468,46 @@ func newGlobalRaceHub() *GlobalRaceHub {
 		roundID:    1,
 		phase:      "betting",
 		phaseStart: time.Now(),
-		bets:       make([]*raceBet, 0),
-		history:    []string{"car1", "car2", "police", "car1", "car2", "car1"},
+		car1Mult:   1.00,
+		car2Mult:   1.00,
+		bets:       make(map[raceBetKey]*raceBet),
+		history: []raceHistoryItem{
+			{Car1: 2.35, Car2: 1.42},
+			{Car1: 1.12, Car2: 4.80},
+			{Car1: 3.18, Car2: 1.95},
+			{Car1: 1.00, Car2: 2.64},
+			{Car1: 6.10, Car2: 1.28},
+		},
 	}
 }
 
-func raceOddsFor(pick string) float64 {
-	switch pick {
-	case "car1", "car2":
-		return 2.35
-	case "police":
-		return 4.80
-	default:
-		return 0
+func generateRaceBustPoint() float64 {
+	u := float64(cryptoRandInt(1000000)+1) / 1000000.0
+	if u < 0.04 {
+		return 1.00
 	}
+	cp := 0.95 / u
+	if cp < 1.01 {
+		cp = 1.01
+	}
+	if cp > 100.0 {
+		cp = 100.0
+	}
+	return round2(cp)
+}
+
+func parseRaceCar(car int, pick string) int {
+	if car == 1 || pick == "car1" {
+		return 1
+	}
+	if car == 2 || pick == "car2" {
+		return 2
+	}
+	return 0
 }
 
 func (s *Server) startGlobalRaceLoop(ctx context.Context) {
-	ticker := time.NewTicker(150 * time.Millisecond)
+	ticker := time.NewTicker(50 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		select {
@@ -470,60 +521,102 @@ func (s *Server) startGlobalRaceLoop(ctx context.Context) {
 
 func (s *Server) tickGlobalRace(ctx context.Context, now time.Time) {
 	h := s.mpRace
-	var winners []*raceBet
-	var mult float64
+	var autoPayouts []*raceBet
 
 	h.mu.Lock()
 	elapsed := now.Sub(h.phaseStart).Seconds()
 	switch h.phase {
 	case "betting":
-		if elapsed >= 7.0 {
+		if elapsed >= 6.0 {
 			h.phase = "racing"
 			h.phaseStart = now
-			r := cryptoRandInt(1000)
-			if r < 195 {
-				h.outcome = "police"
-				h.bustAt = 0.65 + float64(cryptoRandInt(20))/100.0
-			} else if r < 598 {
-				h.outcome = "car1"
-				h.bustAt = 1.0
-			} else {
-				h.outcome = "car2"
-				h.bustAt = 1.0
-			}
-			h.seed1 = 0.5 + float64(cryptoRandInt(100))/100.0
-			h.seed2 = 0.5 + float64(cryptoRandInt(100))/100.0
+			h.car1Bust = generateRaceBustPoint()
+			h.car2Bust = generateRaceBustPoint()
+			h.car1Mult = 1.00
+			h.car2Mult = 1.00
+			h.car1Busted = false
+			h.car2Busted = false
+			h.car1BustElapsed = 0
+			h.car2BustElapsed = 0
 		}
 	case "racing":
-		if elapsed >= 7.5 {
-			h.phase = "finished"
-			h.phaseStart = now
-			mult = raceOddsFor(h.outcome)
-			for _, b := range h.bets {
-				if b.Pick == h.outcome {
-					b.Won = true
-					winners = append(winners, b)
+		m := math.Exp(raceSpeed * elapsed)
+
+		// Авто #1 — независимая проверка задержания и авто-вывода
+		if !h.car1Busted {
+			if m >= h.car1Bust {
+				h.car1Mult = h.car1Bust
+				h.car1Busted = true
+				h.car1BustElapsed = elapsed
+				for _, b := range h.bets {
+					if b.Car == 1 && !b.CashedOut {
+						b.Lost = true
+					}
+				}
+			} else {
+				h.car1Mult = round2(m)
+				for _, b := range h.bets {
+					if b.Car == 1 && !b.CashedOut && !b.Lost && b.AutoCashout >= 1.05 && h.car1Mult >= b.AutoCashout {
+						b.CashedOut = true
+						b.CashoutMult = b.AutoCashout
+						autoPayouts = append(autoPayouts, b)
+					}
 				}
 			}
-			h.history = append([]string{h.outcome}, h.history...)
-			if len(h.history) > 15 {
-				h.history = h.history[:15]
+		}
+
+		// Авто #2 — независимая проверка задержания и авто-вывода
+		if !h.car2Busted {
+			if m >= h.car2Bust {
+				h.car2Mult = h.car2Bust
+				h.car2Busted = true
+				h.car2BustElapsed = elapsed
+				for _, b := range h.bets {
+					if b.Car == 2 && !b.CashedOut {
+						b.Lost = true
+					}
+				}
+			} else {
+				h.car2Mult = round2(m)
+				for _, b := range h.bets {
+					if b.Car == 2 && !b.CashedOut && !b.Lost && b.AutoCashout >= 1.05 && h.car2Mult >= b.AutoCashout {
+						b.CashedOut = true
+						b.CashoutMult = b.AutoCashout
+						autoPayouts = append(autoPayouts, b)
+					}
+				}
+			}
+		}
+
+		if h.car1Busted && h.car2Busted {
+			h.phase = "finished"
+			h.phaseStart = now
+			h.history = append([]raceHistoryItem{{Car1: h.car1Bust, Car2: h.car2Bust}}, h.history...)
+			if len(h.history) > 14 {
+				h.history = h.history[:14]
 			}
 		}
 	case "finished":
-		if elapsed >= 4.0 {
+		if elapsed >= 3.5 {
 			h.roundID++
 			h.phase = "betting"
 			h.phaseStart = now
-			h.outcome = ""
-			h.bets = make([]*raceBet, 0)
+			h.car1Mult = 1.00
+			h.car2Mult = 1.00
+			h.car1Bust = 0
+			h.car2Bust = 0
+			h.car1Busted = false
+			h.car2Busted = false
+			h.car1BustElapsed = 0
+			h.car2BustElapsed = 0
+			h.bets = make(map[raceBetKey]*raceBet)
 		}
 	}
 	h.mu.Unlock()
 
-	for _, b := range winners {
-		winCents := s.capWin(int64(math.Round(float64(b.BetCents) * mult)))
-		_, _ = s.creditAsyncWin(ctx, b.UserID, winCents, fmt.Sprintf("race:%s@%.2fx", b.Pick, mult))
+	for _, b := range autoPayouts {
+		winCents := s.capWin(int64(math.Round(float64(b.BetCents) * b.CashoutMult)))
+		_, _ = s.creditAsyncWin(ctx, b.UserID, winCents, fmt.Sprintf("race:car%d:auto@%.2fx", b.Car, b.CashoutMult))
 		h.mu.Lock()
 		b.Win = toDollars(winCents)
 		h.mu.Unlock()
@@ -537,90 +630,75 @@ func (s *Server) handleMPRaceState(w http.ResponseWriter, r *http.Request) {
 		uid = u.UserID
 	}
 
+	now := time.Now()
 	h := s.mpRace
 	h.mu.RLock()
-	elapsed := time.Since(h.phaseStart).Seconds()
+	elapsed := now.Sub(h.phaseStart).Seconds()
+	if elapsed < 0 {
+		elapsed = 0
+	}
 	timeLeftMs := 0
-	var p1, p2, pPolice float64
-	busted := false
-
-	switch h.phase {
-	case "betting":
-		rem := 7.0 - elapsed
+	if h.phase == "betting" {
+		rem := 6.0 - elapsed
 		if rem > 0 {
 			timeLeftMs = int(rem * 1000)
 		}
-	case "racing":
-		t := elapsed / 7.5
-		if t > 1.0 {
-			t = 1.0
-		}
-		wobble1 := math.Sin(t*math.Pi*3.0+h.seed1) * 0.045 * (1.0 - t)
-		wobble2 := math.Sin(t*math.Pi*3.2+h.seed2) * 0.045 * (1.0 - t)
-		switch h.outcome {
-		case "car1":
-			p1 = math.Min(1.0, t*1.02+wobble1)
-			p2 = math.Min(0.93, t*0.92+wobble2)
-			pPolice = math.Min(0.55, t*0.58)
-		case "car2":
-			p1 = math.Min(0.93, t*0.92+wobble1)
-			p2 = math.Min(1.0, t*1.02+wobble2)
-			pPolice = math.Min(0.55, t*0.58)
-		case "police":
-			if t >= h.bustAt {
-				busted = true
-				p1 = h.bustAt
-				p2 = h.bustAt - 0.02
-				pPolice = h.bustAt + 0.03
-			} else {
-				p1 = t + wobble1
-				p2 = t + wobble2
-				pPolice = t * 1.04
-			}
-		}
-	case "finished":
-		rem := 4.0 - elapsed
+	} else if h.phase == "finished" {
+		rem := 3.5 - elapsed
 		if rem > 0 {
 			timeLeftMs = int(rem * 1000)
-		}
-		if h.outcome == "police" {
-			busted = true
-			p1, p2, pPolice = h.bustAt, h.bustAt-0.02, h.bustAt+0.03
-		} else if h.outcome == "car1" {
-			p1, p2, pPolice = 1.0, 0.91, 0.55
-		} else {
-			p1, p2, pPolice = 0.91, 1.0, 0.55
 		}
 	}
 
-	betsCopy := make([]raceBet, 0, len(h.bets))
-	var myBet *raceBet
+	betsList := make([]raceBet, 0, len(h.bets))
+	myBets := map[string]*raceBet{"1": nil, "2": nil}
 	for _, b := range h.bets {
 		cp := *b
-		betsCopy = append(betsCopy, cp)
+		betsList = append(betsList, cp)
 		if uid != 0 && b.UserID == uid {
+			k := fmt.Sprintf("%d", b.Car)
 			c2 := cp
-			myBet = &c2
+			myBets[k] = &c2
 		}
 	}
-	revealedOutcome := ""
-	if h.phase == "finished" || busted {
-		revealedOutcome = h.outcome
+
+	var c1Reveal, c2Reveal float64
+	if h.car1Busted || h.phase == "finished" {
+		c1Reveal = h.car1Bust
 	}
-	histCopy := make([]string, len(h.history))
+	if h.car2Busted || h.phase == "finished" {
+		c2Reveal = h.car2Bust
+	}
+
+	histCopy := make([]raceHistoryItem, len(h.history))
 	copy(histCopy, h.history)
+
 	resp := map[string]any{
-		"round_id":     h.roundID,
-		"phase":        h.phase,
-		"time_left_ms": timeLeftMs,
-		"car1_pos":     round2(math.Max(0, p1*100)),
-		"car2_pos":     round2(math.Max(0, p2*100)),
-		"police_pos":   round2(math.Max(0, pPolice*100)),
-		"busted":       busted,
-		"outcome":      revealedOutcome,
-		"bets":         betsCopy,
-		"my_bet":       myBet,
-		"history":      histCopy,
+		"round_id":       h.roundID,
+		"phase":          h.phase,
+		"elapsed":        round2(elapsed),
+		"time_left_ms":   timeLeftMs,
+		"server_time_ms": now.UnixMilli(),
+		"phase_start_ms": h.phaseStart.UnixMilli(),
+		"race_speed":     raceSpeed,
+		"betting_sec":    6.0,
+		"finished_sec":   3.5,
+		"car1": map[string]any{
+			"mult":         h.car1Mult,
+			"busted":       h.car1Busted,
+			"bust_point":   c1Reveal,
+			"bust_elapsed": round2(h.car1BustElapsed),
+		},
+		"car2": map[string]any{
+			"mult":         h.car2Mult,
+			"busted":       h.car2Busted,
+			"bust_point":   c2Reveal,
+			"bust_elapsed": round2(h.car2BustElapsed),
+		},
+		"bets":        betsList,
+		"my_bets":     myBets,
+		"players_cnt": len(betsList),
+		"history":     histCopy,
 	}
 	h.mu.RUnlock()
 
@@ -628,8 +706,10 @@ func (s *Server) handleMPRaceState(w http.ResponseWriter, r *http.Request) {
 }
 
 type mpRaceBetReq struct {
-	Bet  float64 `json:"bet"`
-	Pick string  `json:"pick"`
+	Bet         float64 `json:"bet"`
+	Car         int     `json:"car"`
+	Pick        string  `json:"pick"`
+	AutoCashout float64 `json:"auto_cashout"`
 }
 
 func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
@@ -652,8 +732,9 @@ func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if raceOddsFor(req.Pick) == 0 {
-		writeError(w, http.StatusBadRequest, "Выберите: car1, car2 или police")
+	car := parseRaceCar(req.Car, req.Pick)
+	if car == 0 {
+		writeError(w, http.StatusBadRequest, "Выберите авто: 1 или 2")
 		return
 	}
 	betCents, err := s.validateBetCents(req.Bet)
@@ -661,20 +742,24 @@ func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if req.AutoCashout > 0 && req.AutoCashout < 1.05 {
+		writeError(w, http.StatusBadRequest, "Авто-вывод минимум 1.05x")
+		return
+	}
 
 	h := s.mpRace
+	key := raceBetKey{UserID: u.UserID, Car: car}
+
 	h.mu.RLock()
 	if h.phase != "betting" {
 		h.mu.RUnlock()
-		writeError(w, http.StatusBadRequest, "Гонка уже идёт — дождитесь следующего заезда")
+		writeError(w, http.StatusBadRequest, "Погоня уже идёт — дождитесь следующего заезда")
 		return
 	}
-	for _, b := range h.bets {
-		if b.UserID == u.UserID {
-			h.mu.RUnlock()
-			writeError(w, http.StatusBadRequest, "Вы уже сделали ставку в этом заезде")
-			return
-		}
+	if _, exists := h.bets[key]; exists {
+		h.mu.RUnlock()
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Ставка на Авто #%d уже принята в этом заезде", car))
+		return
 	}
 	roundID := h.roundID
 	h.mu.RUnlock()
@@ -700,12 +785,18 @@ func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "DB error")
 		return
 	}
-	_ = logTransaction(ctx, tx, u.UserID, "bet", -betCents, newBal, fmt.Sprintf("race:r%d:%s", roundID, req.Pick))
+	pickStr := fmt.Sprintf("car%d", car)
+	_ = logTransaction(ctx, tx, u.UserID, "bet", -betCents, newBal, fmt.Sprintf("race:r%d:%s", roundID, pickStr))
 
 	h.mu.Lock()
 	if h.phase != "betting" || h.roundID != roundID {
 		h.mu.Unlock()
-		writeError(w, http.StatusBadRequest, "Заезд уже стартовал")
+		writeError(w, http.StatusBadRequest, "Заезд уже стартовал, ставка отменена")
+		return
+	}
+	if _, exists := h.bets[key]; exists {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Ставка уже принята")
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -718,21 +809,99 @@ func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
 		name = fmt.Sprintf("Игрок %d", u.UserID%10000)
 	}
 	rb := &raceBet{
-		UserID:   u.UserID,
-		Username: name,
-		Pick:     req.Pick,
-		BetCents: betCents,
-		Bet:      toDollars(betCents),
+		UserID:      u.UserID,
+		Username:    name,
+		Car:         car,
+		Pick:        pickStr,
+		BetCents:    betCents,
+		Bet:         toDollars(betCents),
+		AutoCashout: round2(req.AutoCashout),
 	}
 	rbCopy := *rb
-	h.bets = append(h.bets, rb)
+	h.bets[key] = rb
 	h.mu.Unlock()
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
 		"round_id": roundID,
+		"car":      car,
 		"bet":      rbCopy,
 		"balance":  toDollars(newBal),
+	})
+}
+
+type mpRaceCashoutReq struct {
+	Car  int    `json:"car"`
+	Pick string `json:"pick"`
+}
+
+func (s *Server) handleMPRaceCashout(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	var req mpRaceCashoutReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	car := parseRaceCar(req.Car, req.Pick)
+	if car == 0 {
+		writeError(w, http.StatusBadRequest, "Укажите авто 1 или 2")
+		return
+	}
+
+	h := s.mpRace
+	key := raceBetKey{UserID: u.UserID, Car: car}
+
+	h.mu.Lock()
+	if h.phase != "racing" {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Сейчас нельзя забрать ставку")
+		return
+	}
+	if (car == 1 && h.car1Busted) || (car == 2 && h.car2Busted) {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Авто #%d уже задержано полицией!", car))
+		return
+	}
+	b, ok := h.bets[key]
+	if !ok || b.CashedOut || b.Lost {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Нет активной ставки на это авто")
+		return
+	}
+	mult := h.car1Mult
+	if car == 2 {
+		mult = h.car2Mult
+	}
+	if mult < 1.01 {
+		mult = 1.01
+	}
+	b.CashedOut = true
+	b.CashoutMult = mult
+	winCents := s.capWin(int64(math.Round(float64(b.BetCents) * mult)))
+	b.Win = toDollars(winCents)
+	h.mu.Unlock()
+
+	newBal, err := s.creditAsyncWin(ctx, u.UserID, winCents, fmt.Sprintf("race:car%d@%.2fx", car, mult))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":     "cashed_out",
+		"car":        car,
+		"multiplier": mult,
+		"win":        toDollars(winCents),
+		"balance":    toDollars(newBal),
 	})
 }
 

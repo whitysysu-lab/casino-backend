@@ -1,20 +1,111 @@
-// ==================== T CASINO v6.0 — ALL UPGRADED & NEW GAMES ====================
+// ==================== T CASINO v6.3 — SMOOTH 60FPS, FIXED PLINKO & VERTICAL STREET CHASE ====================
 // Covers: Sugar Rush FX + Bonus Buy, Sweet Bonanza, Zeus Olympus, The Dog House,
-// Shared MP Crash (2 simultaneous bets), Big/Small Plinko (8-16 rows + Turbo),
-// Penalty Pro (9 zones + 5-shot series), Crypto Mines, Crypto Merge, Street Chase (2 cars + Police),
-// Minecraft (6-layer mine), PvP Arena (live rooms vs other players).
+// Shared MP Crash (2 simultaneous bets, 60fps interpolation), Fixed HiDPI Plinko (8-16 rows + smooth physics + Turbo),
+// Penalty Pro (9 zones + 5-shot series), Crypto Mines, Crypto Merge,
+// Vertical Street Chase (2 cars driving vertically, bet on #1 and/or #2, independent police bust + cashout),
+// Minecraft (pickaxe upgrade + workbench), PvP Arena (live rooms vs other players).
 
 let v6PollTimer = null;
 let v6PollBusy = false;
+let v6RafId = null;
 let v6SlotBusy = false;
 let v6AnteOn = false;
+
+function injectV6SmoothStyles() {
+  if (document.getElementById("v6SmoothStyles")) return;
+  const st = document.createElement("style");
+  st.id = "v6SmoothStyles";
+  st.textContent = `
+    .plinko-wrap { position: relative; width: 100%; overflow: hidden; }
+    #plinkoCanvasV6 { display: block; width: 100%; height: 256px; touch-action: manipulation; }
+    .plinko-buckets-dyn {
+      display: grid; gap: 3px; width: 100%; margin-top: 4px;
+      will-change: transform;
+    }
+    .plinko-b {
+      text-align: center; font-weight: 800; font-family: var(--font-mono, monospace);
+      font-size: 10px; line-height: 1; padding: 6px 1px; border-radius: 5px;
+      transition: transform 0.14s cubic-bezier(.22,1,.36,1), filter 0.14s ease, box-shadow 0.14s ease;
+      will-change: transform; user-select: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .plinko-b.compact { font-size: 8.5px; padding: 5px 0; }
+    .plinko-b.hit {
+      transform: translateY(3px) scale(1.1);
+      filter: brightness(1.35);
+      box-shadow: 0 0 12px rgba(255,255,255,0.55);
+      z-index: 2;
+    }
+    .sc-stage {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+      background: #090d16; border: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 10px;
+    }
+    #raceCanvasV6 { display: block; width: 100%; height: 292px; }
+    .sc-hud-top {
+      position: absolute; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      pointer-events: none; z-index: 2;
+    }
+    .sc-pill {
+      background: rgba(9,13,22,0.78); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 700; color: #f8fafc;
+    }
+    .sc-lane-badges {
+      position: absolute; top: 38px; left: 8px; right: 8px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      pointer-events: none; z-index: 2;
+    }
+    .sc-lane-badge {
+      background: rgba(9,13,22,0.72); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 5px 8px; text-align: center;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .sc-lane-badge.busted {
+      background: rgba(127,29,29,0.72); border-color: rgba(244,63,94,0.7);
+    }
+    .sc-lane-badge .sc-lb-name { font-size: 10px; font-weight: 700; opacity: 0.85; }
+    .sc-lane-badge .sc-lb-mult {
+      font-size: 18px; font-weight: 900; font-family: var(--font-mono, monospace);
+      line-height: 1.15;
+    }
+    .sr-cell, .slot-tile, .mine-cell, .goal-9-btn {
+      will-change: transform, opacity;
+      transition: transform 0.16s cubic-bezier(.22,1,.36,1), opacity 0.16s ease, background-color 0.16s ease;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function setupHiDPICanvas(canvas, cssHeight) {
+  if (!canvas) return null;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(260, Math.round(rect.width || canvas.clientWidth || 360));
+  const cssH = cssHeight || Math.round(rect.height || 240);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W: cssW, H: cssH, dpr };
+}
 
 function cleanupV6() {
   if (v6PollTimer) {
     clearInterval(v6PollTimer);
     v6PollTimer = null;
   }
+  if (v6RafId) {
+    cancelAnimationFrame(v6RafId);
+    v6RafId = null;
+  }
+  v6PollBusy = false;
   v6SlotBusy = false;
+  plinkoV6StopAnim();
 }
 
 function v6Sleep(ms) {
@@ -58,7 +149,7 @@ function showSlotBigWin(boardId, title, val) {
   ov.className = "slot-bigwin-overlay";
   ov.innerHTML = `<div class="bw-title">${escHtml(title)}</div><div class="bw-val">+$${Number(val).toFixed(2)}</div>`;
   board.appendChild(ov);
-  safeTimeout(() => ov.remove(), 1700);
+  safeTimeout(() => ov.remove(), 1450);
 }
 
 function spawnFloatTag(boardId, text) {
@@ -68,12 +159,14 @@ function spawnFloatTag(boardId, text) {
   tag.className = "sr-float-tag";
   tag.textContent = text;
   board.appendChild(tag);
-  safeTimeout(() => tag.remove(), 980);
+  safeTimeout(() => tag.remove(), 820);
 }
 
 // ==================== DISPATCHER ====================
 
 function openGameV6(game, box, histHtml, maxBetTxt, maxAttr, maxWinTxt) {
+  injectV6SmoothStyles();
+  cleanupV6();
   v6AnteOn = false;
   if (game === "slots") {
     renderSugarRushV6(box, histHtml);
@@ -126,7 +219,7 @@ function openGameV6(game, box, histHtml, maxBetTxt, maxAttr, maxWinTxt) {
   return false;
 }
 
-// ==================== 1. SUGAR RUSH 7×7 (UPGRADED FX + ANTE 2X + BONUS BUY) ====================
+// ==================== 1. SUGAR RUSH 7×7 (SNAPPY FX + ANTE 2X + BONUS BUY) ====================
 
 function renderSugarRushV6(box, histHtml) {
   box.innerHTML = `
@@ -169,7 +262,7 @@ function drawSugarGridV6(grid, mults, exploded = [], tumble = false) {
 async function animateSugarSpinV6(spinData, hitsState, labelPrefix) {
   const lbl = document.getElementById("srCascadeLbl");
   drawSugarGridV6(spinData.initial_grid, hitsState, [], true);
-  await v6Sleep(260);
+  await v6Sleep(150);
   for (let i = 0; i < (spinData.steps || []).length; i++) {
     const st = spinData.steps[i];
     if (lbl) lbl.textContent = `${labelPrefix}Каскад ${i + 1} • +${st.step_mult}×`;
@@ -177,10 +270,10 @@ async function animateSugarSpinV6(spinData, hitsState, labelPrefix) {
     playSFX("win");
     haptic("light");
     spawnFloatTag("srBoard", `+${st.step_mult}× ($${Number(st.step_win).toFixed(2)})`);
-    await v6Sleep(440);
+    await v6Sleep(250);
     for (let k = 0; k < 49; k++) hitsState[k] = st.multipliers[k] || hitsState[k];
     drawSugarGridV6(st.next_grid, hitsState, [], true);
-    await v6Sleep(280);
+    await v6Sleep(160);
   }
 }
 
@@ -199,7 +292,7 @@ async function playSugarV6(modeOverride) {
     const mult = mode === "buy" ? +(12 + Math.random() * 65).toFixed(2) : (Math.random() < 0.36 ? +(0.8 + Math.random() * 4.5).toFixed(2) : 0);
     const win = capDemoWin(+(bet * mult).toFixed(2));
     drawSugarGridV6(Array.from({ length: 49 }, () => Math.floor(Math.random() * 7)), new Array(49).fill(0), [], true);
-    await v6Sleep(450);
+    await v6Sleep(240);
     if (win > 0) {
       applyBalance(getBal() + win);
       spawnFloatTag("srBoard", `+${mult}×`);
@@ -224,7 +317,7 @@ async function playSugarV6(modeOverride) {
       await animateSugarSpinV6({ initial_grid: data.initial_grid, steps: data.steps }, hits, "");
     } else if (data.initial_grid) {
       drawSugarGridV6(data.initial_grid, hits, [], true);
-      await v6Sleep(260);
+      await v6Sleep(150);
     }
 
     if (data.bonus_triggered && data.free_spins && data.free_spins.length) {
@@ -295,7 +388,7 @@ async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
     v6SlotBusy = true; setBtnDisabled("playBtn", true);
     deductBetNow(cost);
     drawPAGridV6(Array.from({ length: 30 }, () => Math.floor(Math.random() * syms.length)), [], syms);
-    await v6Sleep(420);
+    await v6Sleep(220);
     const mult = mode === "buy" ? +(14 + Math.random() * 80).toFixed(2) : (Math.random() < 0.35 ? +(1 + Math.random() * 6).toFixed(2) : 0);
     const win = capDemoWin(+(bet * mult).toFixed(2));
     if (win > 0) applyBalance(getBal() + win);
@@ -315,20 +408,20 @@ async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
       if (!sp || !sp.initial_grid) return;
       drawPAGridV6(sp.initial_grid, [], syms);
       if (bombsEl) bombsEl.innerHTML = (sp.bombs || []).map(b => `<span class="bomb-chip">${gameId === "zeus" ? "⚡" : "💣"} ${b}×</span>`).join("");
-      await v6Sleep(260);
+      await v6Sleep(150);
       for (let i = 0; i < (sp.steps || []).length; i++) {
         const st = sp.steps[i];
         if (statusLbl) statusLbl.textContent = `${tag}Каскад ${i + 1} • +${st.step_mult}×`;
         drawPAGridV6(i === 0 ? sp.initial_grid : sp.steps[i - 1].next_grid, st.exploded, syms);
         playSFX("win");
-        await v6Sleep(380);
+        await v6Sleep(220);
         drawPAGridV6(st.next_grid, [], syms);
-        await v6Sleep(240);
+        await v6Sleep(140);
       }
       if (sp.bomb_mult > 0 && sp.base_mult > 0) {
         const gTxt = sp.global_mult ? `Глобал ${sp.global_mult}×` : `Бомбы ×${sp.bomb_mult}`;
         spawnFloatTag("paBoard", `${gTxt} → ${sp.total_mult}×`);
-        await v6Sleep(420);
+        await v6Sleep(240);
       }
     };
 
@@ -418,7 +511,7 @@ async function playDogHouseV6(modeOverride) {
     v6SlotBusy = true; setBtnDisabled("playBtn", true);
     deductBetNow(cost);
     drawDogGridV6(Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)), new Array(15).fill(0), []);
-    await v6Sleep(400);
+    await v6Sleep(220);
     const mult = mode === "buy" ? +(15 + Math.random() * 70).toFixed(2) : (Math.random() < 0.36 ? +(0.8 + Math.random() * 5).toFixed(2) : 0);
     const win = capDemoWin(+(bet * mult).toFixed(2));
     if (win > 0) applyBalance(getBal() + win);
@@ -434,7 +527,7 @@ async function playDogHouseV6(modeOverride) {
     const lbl = document.getElementById("dhStatusLbl");
     if (data.base_spin) {
       drawDogGridV6(data.base_spin.grid, data.base_spin.wild_mults, data.base_spin.win_cells);
-      await v6Sleep(360);
+      await v6Sleep(210);
     }
     if (data.bonus_triggered && data.free_spins && data.free_spins.length) {
       const fb = document.getElementById("dhFsBanner");
@@ -446,7 +539,7 @@ async function playDogHouseV6(modeOverride) {
         if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length}`;
         drawDogGridV6(fs.grid, fs.wild_mults, fs.win_cells);
         if (fs.mult > 0) { playSFX("win"); spawnFloatTag("dhBoard", `+${fs.mult}×`); }
-        await v6Sleep(460);
+        await v6Sleep(280);
       }
       if (fb) fb.classList.remove("show");
     }
@@ -462,11 +555,17 @@ async function playDogHouseV6(modeOverride) {
   }
 }
 
-// ==================== 5. SHARED MULTIPLAYER CRASH (2 SIMULTANEOUS BETS) ====================
+// ==================== 5. SHARED MULTIPLAYER CRASH (2 SIMULTANEOUS BETS + 60FPS INTERPOLATION) ====================
 
 let mpCrashLastState = null;
+let mpCrashSyncPerf = 0;
+let mpCrashFeedKey = "";
+let mpCrashHistKey = "";
 
 function renderMPCrashV6(box, histHtml) {
+  mpCrashLastState = null;
+  mpCrashFeedKey = "";
+  mpCrashHistKey = "";
   box.innerHTML = `
     <div class="history-strip" id="mpCrashHist"></div>
     <div class="crash-canvas-wrap">
@@ -498,38 +597,73 @@ function renderMPCrashV6(box, histHtml) {
     <div class="mp-feed" id="mpCrashFeed"><div style="color:var(--muted);font-size:11.5px;">Ожидание ставок...</div></div>
   `;
   pollMPCrashState();
-  v6PollTimer = setInterval(pollMPCrashState, 450);
+  v6PollTimer = setInterval(pollMPCrashState, 250);
+  startMPCrashRaf();
+}
+
+function startMPCrashRaf() {
+  if (v6RafId) cancelAnimationFrame(v6RafId);
+  const frame = () => {
+    if (state.currentGame !== "crash") { v6RafId = null; return; }
+    const st = mpCrashLastState;
+    if (st) {
+      const dtSec = Math.max(0, (performance.now() - mpCrashSyncPerf) / 1000);
+      const multEl = document.getElementById("mpCrashMult");
+      const subEl = document.getElementById("mpCrashSub");
+      let liveMult = Number(st.mult) || 1.0;
+
+      if (st.phase === "betting") {
+        const rem = Math.max(0, (st.time_left_ms || 0) / 1000 - dtSec);
+        if (multEl) { multEl.textContent = `${rem.toFixed(1)}s`; multEl.style.color = "var(--gold)"; }
+        if (subEl) subEl.textContent = `Раунд #${st.round_id} • Приём ставок (2 слота)`;
+        liveMult = 1.0;
+      } else if (st.phase === "flying") {
+        const speed = Number(st.crash_speed) || 0.085;
+        const baseElapsed = Number(st.elapsed) || 0;
+        liveMult = Math.max(liveMult, Math.exp(speed * (baseElapsed + dtSec)));
+        if (multEl) { multEl.textContent = `${liveMult.toFixed(2)}×`; multEl.style.color = "#00e701"; }
+        if (subEl) subEl.textContent = `Раунд #${st.round_id} • ПОЛЁТ (общий для всех)`;
+
+        // Live 60fps cashout button amount update
+        [1, 2].forEach(slot => {
+          const b = st.my_bets && st.my_bets[String(slot)];
+          if (b && !b.cashed_out && !b.lost) {
+            const btn = document.getElementById(`csBtn${slot}`);
+            if (btn) btn.textContent = `ЗАБРАТЬ $${(b.bet * liveMult).toFixed(2)}`;
+          }
+        });
+      } else {
+        const rem = Math.max(0, (st.time_left_ms || 0) / 1000 - dtSec);
+        liveMult = Number(st.crash_point || st.mult) || 1.0;
+        if (multEl) { multEl.textContent = `💥 ${liveMult.toFixed(2)}×`; multEl.style.color = "#f43f5e"; }
+        if (subEl) subEl.textContent = `КРАШ! Новый раунд через ${rem.toFixed(1)}s`;
+      }
+
+      if (typeof drawCrashGraph === "function") {
+        drawCrashGraph(liveMult, st.phase === "crashed");
+      }
+    }
+    v6RafId = requestAnimationFrame(frame);
+  };
+  v6RafId = requestAnimationFrame(frame);
 }
 
 async function pollMPCrashState() {
-  if (state.currentGame !== "crash") return;
+  if (state.currentGame !== "crash" || v6PollBusy) return;
+  v6PollBusy = true;
   try {
     const st = await apiFetch("/api/mp/crash/state");
+    if (state.currentGame !== "crash") return;
     mpCrashLastState = st;
+    mpCrashSyncPerf = performance.now();
 
     const histEl = document.getElementById("mpCrashHist");
     if (histEl && st.history) {
-      histEl.innerHTML = st.history.map(v => `<span class="hist-pill ${v >= 2 ? 'win' : 'lose'}">${Number(v).toFixed(2)}×</span>`).join("");
-    }
-    const multEl = document.getElementById("mpCrashMult");
-    const subEl = document.getElementById("mpCrashSub");
-    if (multEl && subEl) {
-      if (st.phase === "betting") {
-        multEl.textContent = `${(st.time_left_ms / 1000).toFixed(1)}s`;
-        multEl.style.color = "var(--gold)";
-        subEl.textContent = `Раунд #${st.round_id} • Приём ставок (2 слота)`;
-      } else if (st.phase === "flying") {
-        multEl.textContent = `${Number(st.mult).toFixed(2)}×`;
-        multEl.style.color = "#00e701";
-        subEl.textContent = `Раунд #${st.round_id} • ПОЛЁТ (общий для всех)`;
-      } else {
-        multEl.textContent = `💥 ${Number(st.crash_point || st.mult).toFixed(2)}×`;
-        multEl.style.color = "#f43f5e";
-        subEl.textContent = `КРАШ! Новый раунд через ${(st.time_left_ms / 1000).toFixed(1)}s`;
+      const hKey = st.history.join(",");
+      if (hKey !== mpCrashHistKey) {
+        mpCrashHistKey = hKey;
+        histEl.innerHTML = st.history.map(v => `<span class="hist-pill ${v >= 2 ? 'win' : 'lose'}">${Number(v).toFixed(2)}×</span>`).join("");
       }
-    }
-    if (typeof drawCrashGraph === "function") {
-      drawCrashGraph(st.phase === "betting" ? 1.0 : st.mult, st.phase === "crashed");
     }
 
     // Update Slot 1 & Slot 2 cards independently
@@ -542,8 +676,6 @@ async function pollMPCrashState() {
       if (b && !b.cashed_out && !b.lost) {
         card.classList.add("active-bet");
         if (st.phase === "flying") {
-          const pot = (b.bet * st.mult).toFixed(2);
-          btn.textContent = `ЗАБРАТЬ $${pot}`;
           btn.className = "action-btn success";
           btn.disabled = false;
           stLbl.textContent = `В игре ($${b.bet})`;
@@ -572,18 +704,25 @@ async function pollMPCrashState() {
     const feedEl = document.getElementById("mpCrashFeed");
     if (cntEl) cntEl.textContent = String(st.players_cnt || 0);
     if (feedEl) {
-      if (!st.bets || !st.bets.length) {
-        feedEl.innerHTML = `<div style="color:var(--muted);font-size:11.5px;">Ставок в раунде пока нет — будьте первым!</div>`;
-      } else {
-        feedEl.innerHTML = st.bets.map(b => {
-          const badge = b.cashed_out
-            ? `<span style="color:#00e701;font-family:var(--font-mono);">+${b.win.toFixed(2)}$ (${b.cashout_mult}×)</span>`
-            : (b.lost ? `<span style="color:#f43f5e;">💥</span>` : `<span style="color:var(--gold);">$${b.bet.toFixed(2)}</span>`);
-          return `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> <small style="color:var(--muted);">#${b.slot}</small></span>${badge}</div>`;
-        }).join("");
+      const fKey = JSON.stringify(st.bets || []);
+      if (fKey !== mpCrashFeedKey) {
+        mpCrashFeedKey = fKey;
+        if (!st.bets || !st.bets.length) {
+          feedEl.innerHTML = `<div style="color:var(--muted);font-size:11.5px;">Ставок в раунде пока нет — будьте первым!</div>`;
+        } else {
+          feedEl.innerHTML = st.bets.map(b => {
+            const badge = b.cashed_out
+              ? `<span style="color:#00e701;font-family:var(--font-mono);">+${b.win.toFixed(2)}$ (${b.cashout_mult}×)</span>`
+              : (b.lost ? `<span style="color:#f43f5e;">💥</span>` : `<span style="color:var(--gold);">$${b.bet.toFixed(2)}</span>`);
+            return `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> <small style="color:var(--muted);">#${b.slot}</small></span>${badge}</div>`;
+          }).join("");
+        }
       }
     }
   } catch {}
+  finally {
+    v6PollBusy = false;
+  }
 }
 
 async function handleMPCrashBtn(slot) {
@@ -616,7 +755,7 @@ async function handleMPCrashBtn(slot) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-// ==================== 6. BIG & SMALL PLINKO (8–16 ROWS + TURBO + PRESETS) ====================
+// ==================== 6. FIXED & SMOOTH 60FPS PLINKO (8–16 ROWS + PARABOLIC PHYSICS + TURBO) ====================
 
 const PLINKO_V6_BUCKETS = {
   8:  { low: [4,1.8,1.1,0.85,0.6,0.85,1.1,1.8,4], medium: [10,3,1.4,0.6,0.35,0.6,1.4,3,10], high: [22,4.5,1.3,0.3,0.2,0.3,1.3,4.5,22] },
@@ -626,17 +765,36 @@ const PLINKO_V6_BUCKETS = {
   16: { low: [15,8,2,1.4,1.3,1.1,1,0.9,0.5,0.9,1,1.1,1.3,1.4,2,8,15], medium: [95,36,9.5,4.8,2.8,1.4,1,0.45,0.25,0.45,1,1.4,2.8,4.8,9.5,36,95], high: [800,110,24,8.5,3.8,1.9,0.3,0.2,0.2,0.2,0.3,1.9,3.8,8.5,24,110,800] }
 };
 
+const plinkoV6Engine = {
+  rafId: null,
+  activeBalls: [],
+  pegPulses: new Map(),
+  busy: false
+};
+
+function plinkoV6StopAnim() {
+  if (plinkoV6Engine.rafId) {
+    cancelAnimationFrame(plinkoV6Engine.rafId);
+    plinkoV6Engine.rafId = null;
+  }
+  plinkoV6Engine.activeBalls = [];
+  plinkoV6Engine.pegPulses.clear();
+  plinkoV6Engine.busy = false;
+}
+
 function renderPlinkoV6(box, histHtml) {
-  window._pv6Rows = window._pv6Rows || 8;
+  window._pv6Rows = PLINKO_V6_BUCKETS[window._pv6Rows] ? window._pv6Rows : 8;
   window._pv6Risk = window._pv6Risk || "medium";
-  window._pv6Turbo = window._pv6Turbo || false;
+  window._pv6Turbo = !!window._pv6Turbo;
+  window._pv6BallsCnt = window._pv6BallsCnt || 1;
+  plinkoV6StopAnim();
 
   box.innerHTML = `
     ${histHtml}
     <div class="choice-group">
-      <button class="choice-btn ${window._pv6Rows===8?'selected':''}" id="pv6-small" onclick="setPlinkoPresetV6(8,'low')">Small (8)</button>
-      <button class="choice-btn ${window._pv6Rows===12?'selected':''}" id="pv6-mid" onclick="setPlinkoPresetV6(12,'medium')">Classic (12)</button>
-      <button class="choice-btn ${window._pv6Rows===16?'selected':''}" id="pv6-big" onclick="setPlinkoPresetV6(16,'high')">Big (16•800×)</button>
+      <button class="choice-btn ${window._pv6Rows===8&&window._pv6Risk==='low'?'selected':''}" id="pv6-small" onclick="setPlinkoPresetV6(8,'low')">Small (8)</button>
+      <button class="choice-btn ${window._pv6Rows===12&&window._pv6Risk==='medium'?'selected':''}" id="pv6-mid" onclick="setPlinkoPresetV6(12,'medium')">Classic (12)</button>
+      <button class="choice-btn ${window._pv6Rows===16&&window._pv6Risk==='high'?'selected':''}" id="pv6-big" onclick="setPlinkoPresetV6(16,'high')">Big (16•800×)</button>
     </div>
     <div class="choice-group">
       ${[8,10,12,14,16].map(r => `<button class="choice-btn ${window._pv6Rows===r?'selected':''}" id="pv6r-${r}" onclick="setPlinkoRowsV6(${r})">${r} рядов</button>`).join("")}
@@ -648,13 +806,13 @@ function renderPlinkoV6(box, histHtml) {
       <button class="choice-btn ${window._pv6Turbo?'selected':''}" id="pv6-turbo" onclick="togglePlinkoTurboV6()">⚡ TURBO</button>
     </div>
     <div class="plinko-wrap">
-      <canvas id="plinkoCanvasV6" width="440" height="250"></canvas>
+      <canvas id="plinkoCanvasV6"></canvas>
       <div class="plinko-buckets-dyn" id="plinkoBucketsV6"></div>
     </div>
     <div class="bet-row">
-      <div class="bet-label"><span>Шариков (1–50)</span><span id="pv6BallsLbl">1 шт.</span></div>
+      <div class="bet-label"><span>Шариков (1–50)</span><span id="pv6BallsLbl">${window._pv6BallsCnt} шт.</span></div>
       <div class="plinko-balls-row">
-        <input type="number" id="pv6Balls" value="1" min="1" max="50" oninput="document.getElementById('pv6BallsLbl').textContent=this.value+' шт.'">
+        <input type="number" id="pv6Balls" value="${window._pv6BallsCnt}" min="1" max="50" oninput="window._pv6BallsCnt=Math.max(1,Math.min(50,parseInt(this.value||'1',10)||1));document.getElementById('pv6BallsLbl').textContent=this.value+' шт.'">
         <button class="chip-btn" onclick="setPv6Balls(1)">1</button>
         <button class="chip-btn" onclick="setPv6Balls(5)">5</button>
         <button class="chip-btn" onclick="setPv6Balls(10)">10</button>
@@ -664,98 +822,339 @@ function renderPlinkoV6(box, histHtml) {
     ${betControlsHTML("БРОСИТЬ ШАРИКИ", "playPlinkoV6()")}
     <div id="gameResult" class="result-banner"></div>
   `;
-  drawPlinkoBoardV6();
+  renderPlinkoBucketsV6();
+  drawPlinkoCanvasV6(performance.now());
+}
+
+function syncPlinkoSelectionUI() {
+  const r = window._pv6Rows || 8;
+  const rk = window._pv6Risk || "medium";
+  [8,10,12,14,16].forEach(x => { const b = document.getElementById(`pv6r-${x}`); if (b) b.classList.toggle("selected", x === r); });
+  ["low","medium","high"].forEach(x => { const b = document.getElementById(`pv6k-${x}`); if (b) b.classList.toggle("selected", x === rk); });
+  const sm = document.getElementById("pv6-small");
+  const md = document.getElementById("pv6-mid");
+  const bg = document.getElementById("pv6-big");
+  if (sm) sm.classList.toggle("selected", r === 8 && rk === "low");
+  if (md) md.classList.toggle("selected", r === 12 && rk === "medium");
+  if (bg) bg.classList.toggle("selected", r === 16 && rk === "high");
 }
 
 function setPv6Balls(n) {
+  window._pv6BallsCnt = n;
   const i = document.getElementById("pv6Balls");
   if (i) i.value = n;
   const l = document.getElementById("pv6BallsLbl");
   if (l) l.textContent = n + " шт.";
 }
+
 function setPlinkoPresetV6(rows, risk) {
-  window._pv6Rows = rows; window._pv6Risk = risk;
-  renderPlinkoV6(document.getElementById("gameContainer"), `<div class="history-strip" id="gameHistStrip"></div>`);
-  renderGameHistory("plinko");
+  if (plinkoV6Engine.busy) return;
+  window._pv6Rows = rows;
+  window._pv6Risk = risk;
+  syncPlinkoSelectionUI();
+  renderPlinkoBucketsV6();
+  drawPlinkoCanvasV6(performance.now());
 }
+
 function setPlinkoRowsV6(r) {
+  if (plinkoV6Engine.busy) return;
   window._pv6Rows = r;
-  [8,10,12,14,16].forEach(x => { const b = document.getElementById(`pv6r-${x}`); if (b) b.classList.toggle("selected", x === r); });
-  drawPlinkoBoardV6();
+  syncPlinkoSelectionUI();
+  renderPlinkoBucketsV6();
+  drawPlinkoCanvasV6(performance.now());
 }
+
 function setPlinkoRiskV6(rk) {
+  if (plinkoV6Engine.busy) return;
   window._pv6Risk = rk;
-  ["low","medium","high"].forEach(x => { const b = document.getElementById(`pv6k-${x}`); if (b) b.classList.toggle("selected", x === rk); });
-  drawPlinkoBoardV6();
+  syncPlinkoSelectionUI();
+  renderPlinkoBucketsV6();
+  drawPlinkoCanvasV6(performance.now());
 }
+
 function togglePlinkoTurboV6() {
   window._pv6Turbo = !window._pv6Turbo;
   const b = document.getElementById("pv6-turbo");
   if (b) b.classList.toggle("selected", window._pv6Turbo);
+  haptic("light");
 }
 
-function drawPlinkoBoardV6(balls = []) {
+function getPlinkoLayout(W, H, rows) {
+  const topY = 20;
+  const botY = H - 14;
+  const stepY = (botY - topY) / rows;
+  const maxPegsBottom = rows + 2;
+  const dx = Math.min(28, (W - 24) / (maxPegsBottom - 0.5));
+  return { topY, botY, stepY, dx };
+}
+
+function renderPlinkoBucketsV6() {
   const rows = window._pv6Rows || 8;
   const risk = window._pv6Risk || "medium";
-  const buckets = PLINKO_V6_BUCKETS[rows][risk];
+  const buckets = (PLINKO_V6_BUCKETS[rows] || PLINKO_V6_BUCKETS[8])[risk] || PLINKO_V6_BUCKETS[8].medium;
   const bEl = document.getElementById("plinkoBucketsV6");
-  if (bEl) {
-    bEl.style.gridTemplateColumns = `repeat(${buckets.length}, 1fr)`;
-    bEl.innerHTML = buckets.map((m, i) => {
-      const bg = m >= 10 ? "#e11d48" : (m >= 2 ? "#f59e0b" : (m >= 1 ? "#10b981" : "#334155"));
-      return `<div class="plinko-b" id="pv6b-${i}" style="background:${bg};color:#fff;">${m >= 100 ? m : m + "×"}</div>`;
-    }).join("");
+  if (!bEl) return;
+  const compact = buckets.length >= 13 ? " compact" : "";
+  bEl.style.gridTemplateColumns = `repeat(${buckets.length}, minmax(0, 1fr))`;
+  bEl.innerHTML = buckets.map((m, i) => {
+    const bg = m >= 10 ? "#e11d48" : (m >= 2 ? "#f59e0b" : (m >= 1 ? "#10b981" : "#334155"));
+    const label = m >= 100 ? String(m) : (buckets.length >= 15 && m < 1 ? String(m) : `${m}×`);
+    return `<div class="plinko-b${compact}" id="pv6b-${i}" style="background:${bg};color:#fff;">${label}</div>`;
+  }).join("");
+}
+
+function triggerPlinkoBucketHit(bucketIdx) {
+  const b = document.getElementById(`pv6b-${bucketIdx}`);
+  if (!b) return;
+  b.classList.remove("hit");
+  void b.offsetWidth;
+  b.classList.add("hit");
+  safeTimeout(() => b.classList.remove("hit"), 260);
+}
+
+function normalizePlinkoPath(rawPath, rows, bucket) {
+  const safeBucket = Math.max(0, Math.min(rows, Number.isFinite(Number(bucket)) ? Math.round(Number(bucket)) : Math.floor(rows / 2)));
+  if (Array.isArray(rawPath) && rawPath.length === rows) {
+    const converted = rawPath.map(v => (v === 1 || v === "1" || v === "R" || v === "r" || v === "right" || v === true) ? 1 : 0);
+    const sum = converted.reduce((a, b) => a + b, 0);
+    if (sum === safeBucket) return converted;
   }
+  // Synthesize a valid shuffled binomial path of length `rows` landing exactly in `safeBucket`
+  const arr = [];
+  for (let i = 0; i < rows; i++) arr.push(i < safeBucket ? 1 : 0);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return arr;
+}
+
+function normalizePlinkoResponse(data, requestedRows, risk) {
+  const bTable = PLINKO_V6_BUCKETS[requestedRows] || PLINKO_V6_BUCKETS[8];
+  const mults = bTable[risk] || bTable.medium;
+  let rawDrops = [];
+  if (Array.isArray(data.drops) && data.drops.length > 0) {
+    rawDrops = data.drops;
+  } else if (typeof data.bucket === "number" || Array.isArray(data.path)) {
+    rawDrops = [{
+      path: data.path,
+      bucket: typeof data.bucket === "number" ? data.bucket : 0,
+      multiplier: data.multiplier,
+      win: data.win
+    }];
+  }
+  // If server returned a different row count than requested, align visually to server's row count if valid
+  let actualRows = requestedRows;
+  if (typeof data.rows === "number" && PLINKO_V6_BUCKETS[data.rows]) {
+    actualRows = data.rows;
+  } else if (rawDrops.length && Array.isArray(rawDrops[0].path) && PLINKO_V6_BUCKETS[rawDrops[0].path.length]) {
+    actualRows = rawDrops[0].path.length;
+  }
+
+  const normalized = rawDrops.map(d => {
+    const b = Math.max(0, Math.min(actualRows, Number.isFinite(Number(d.bucket)) ? Math.round(Number(d.bucket)) : 0));
+    const path = normalizePlinkoPath(d.path, actualRows, b);
+    const m = typeof d.multiplier === "number" ? d.multiplier : (mults[b] || 0);
+    return { path, bucket: b, multiplier: m, win: Number(d.win) || 0 };
+  });
+  return { drops: normalized, rows: actualRows };
+}
+
+function drawPlinkoCanvasV6(now) {
   const c = document.getElementById("plinkoCanvasV6");
-  if (!c) return;
-  const ctx = c.getContext("2d");
-  const W = c.width, H = c.height;
+  const setup = setupHiDPICanvas(c, 256);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+  const rows = window._pv6Rows || 8;
+  const { topY, stepY, dx } = getPlinkoLayout(W, H, rows);
+
   ctx.clearRect(0, 0, W, H);
 
-  const topY = 18, botY = H - 16;
-  const stepY = (botY - topY) / rows;
-  const maxCols = rows + 2;
-  const dx = Math.min(28, (W - 36) / maxCols);
+  // Subtle radial backdrop
+  const bg = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.5, W * 0.6);
+  bg.addColorStop(0, "rgba(79,70,229,0.12)");
+  bg.addColorStop(1, "rgba(15,23,42,0)");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "#cbd5e1";
+  const pegR = rows >= 14 ? 2.6 : (rows >= 12 ? 3.1 : 3.6);
+
+  // Draw pegs + hit ripples
   for (let r = 0; r < rows; r++) {
     const pegs = r + 3;
     const rowW = (pegs - 1) * dx;
     const startX = (W - rowW) / 2;
     const y = topY + r * stepY;
     for (let p = 0; p < pegs; p++) {
+      const x = startX + p * dx;
+      const key = `${r}_${p}`;
+      const pulseT = plinkoV6Engine.pegPulses.get(key);
+      if (pulseT !== undefined) {
+        const age = now - pulseT;
+        if (age < 260) {
+          const prog = age / 260;
+          ctx.beginPath();
+          ctx.arc(x, y, pegR + prog * 7, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0, 231, 1, ${(1 - prog) * 0.7})`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else {
+          plinkoV6Engine.pegPulses.delete(key);
+        }
+      }
       ctx.beginPath();
-      ctx.arc(startX + p * dx, y, rows >= 14 ? 2.6 : 3.5, 0, Math.PI * 2);
+      ctx.arc(x, y, pegR, 0, Math.PI * 2);
+      ctx.fillStyle = pulseT !== undefined && (now - pulseT) < 160 ? "#fef08a" : "#cbd5e1";
       ctx.fill();
     }
   }
-  balls.forEach(b => {
+
+  // Draw animated balls with smooth parabolic arcs between rows
+  const ballR = rows >= 14 ? 4.4 : (rows >= 12 ? 5.2 : 6.0);
+  for (let i = 0; i < plinkoV6Engine.activeBalls.length; i++) {
+    const b = plinkoV6Engine.activeBalls[i];
+    if (now < b.startTime) continue;
+    const elapsed = now - b.startTime;
+    const stepF = elapsed / b.msPerRow;
+    if (stepF >= b.rows) continue;
+
+    const curRow = Math.floor(stepF);
+    const localT = stepF - curRow;
+
+    // Trigger peg glow when crossing a row boundary
+    if (curRow > b.lastPegRow && curRow < b.rows) {
+      b.lastPegRow = curRow;
+      let sumSoFar = 0;
+      for (let k = 0; k < curRow; k++) sumSoFar += b.path[k];
+      const pegIdx = sumSoFar + 1; // aligns with pegs = curRow + 3
+      plinkoV6Engine.pegPulses.set(`${curRow}_${pegIdx}`, now);
+    }
+
+    const x0 = W / 2 + (b.cumSum[curRow] - curRow / 2) * dx;
+    const x1 = W / 2 + (b.cumSum[curRow + 1] - (curRow + 1) / 2) * dx;
+    const y0 = topY + curRow * stepY;
+    const y1 = topY + (curRow + 1) * stepY;
+
+    // Smooth ease-in-out horizontally + gentle gravity bounce arc vertically
+    const easeX = localT < 0.5 ? 2 * localT * localT : 1 - Math.pow(-2 * localT + 2, 2) / 2;
+    const arcLift = Math.sin(localT * Math.PI) * Math.min(7, stepY * 0.28);
+    const bx = x0 + (x1 - x0) * easeX;
+    const by = y0 + (y1 - y0) * (localT * localT * 0.65 + localT * 0.35) - arcLift;
+
+    // Soft glow
     ctx.beginPath();
-    ctx.arc(b.x, b.y, rows >= 14 ? 4.5 : 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#00e701";
+    ctx.arc(bx, by, ballR + 3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 231, 1, 0.24)";
     ctx.fill();
+
+    // Ball body
+    const g = ctx.createRadialGradient(bx - ballR * 0.3, by - ballR * 0.3, 1, bx, by, ballR);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.35, "#4ade80");
+    g.addColorStop(1, "#00c805");
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+}
+
+function runPlinkoAnimationV6(drops, rows, turbo) {
+  return new Promise(resolve => {
+    const now = performance.now();
+    const msPerRow = turbo ? 26 : (rows >= 14 ? 58 : 74);
+    const staggerMs = turbo ? 14 : Math.max(24, Math.min(65, 360 / Math.max(1, drops.length)));
+    const visualDrops = drops.slice(0, 24);
+
+    plinkoV6Engine.activeBalls = visualDrops.map((d, idx) => {
+      const cumSum = [0];
+      let s = 0;
+      for (let k = 0; k < rows; k++) {
+        s += d.path[k];
+        cumSum.push(s);
+      }
+      return {
+        path: d.path,
+        cumSum,
+        bucket: d.bucket,
+        rows,
+        msPerRow,
+        startTime: now + idx * staggerMs,
+        lastPegRow: -1,
+        landed: false
+      };
+    });
+
+    const tick = (t) => {
+      if (state.currentGame !== "plinko") {
+        plinkoV6StopAnim();
+        resolve();
+        return;
+      }
+      let remaining = 0;
+      for (let i = 0; i < plinkoV6Engine.activeBalls.length; i++) {
+        const b = plinkoV6Engine.activeBalls[i];
+        if (!b.landed) {
+          if (t >= b.startTime + b.rows * b.msPerRow) {
+            b.landed = true;
+            triggerPlinkoBucketHit(b.bucket);
+            if (!turbo && i < 6) playSFX("click");
+          } else {
+            remaining++;
+          }
+        }
+      }
+      drawPlinkoCanvasV6(t);
+      if (remaining > 0 || plinkoV6Engine.pegPulses.size > 0) {
+        if (remaining > 0) {
+          plinkoV6Engine.rafId = requestAnimationFrame(tick);
+        } else {
+          // One final clean frame after all balls land
+          plinkoV6Engine.activeBalls = [];
+          drawPlinkoCanvasV6(t + 300);
+          plinkoV6Engine.rafId = null;
+          resolve();
+        }
+      } else {
+        plinkoV6Engine.activeBalls = [];
+        plinkoV6Engine.rafId = null;
+        resolve();
+      }
+    };
+    plinkoV6Engine.rafId = requestAnimationFrame(tick);
   });
 }
 
 async function playPlinkoV6() {
+  if (plinkoV6Engine.busy) return;
   const bet = getBet();
   if (!bet) return;
-  const rows = window._pv6Rows || 8;
+  let rows = window._pv6Rows || 8;
   const risk = window._pv6Risk || "medium";
   const balls = Math.max(1, Math.min(50, parseInt((document.getElementById("pv6Balls") || {}).value || "1", 10) || 1));
   const totalBet = +(bet * balls).toFixed(2);
 
+  plinkoV6Engine.busy = true;
   setBtnDisabled("playBtn", true);
   try {
     let drops, totalWin, newBal;
     if (state.isDemo) {
-      if (totalBet > getBal()) { showToast("Недостаточно демо-средств", "error"); setBtnDisabled("playBtn", false); return; }
+      if (totalBet > getBal()) {
+        showToast("Недостаточно демо-средств", "error");
+        return;
+      }
       deductBetNow(totalBet);
-      const bCfg = PLINKO_V6_BUCKETS[rows][risk];
-      drops = []; totalWin = 0;
+      const bCfg = (PLINKO_V6_BUCKETS[rows] || PLINKO_V6_BUCKETS[8])[risk];
+      drops = [];
+      totalWin = 0;
       for (let i = 0; i < balls; i++) {
-        let bucket = 0; const path = [];
-        for (let s = 0; s < rows; s++) { const d = Math.random() < 0.5 ? 0 : 1; path.push(d); bucket += d; }
+        let bucket = 0;
+        const path = [];
+        for (let s = 0; s < rows; s++) {
+          const d = Math.random() < 0.5 ? 0 : 1;
+          path.push(d);
+          bucket += d;
+        }
         const mult = bCfg[bucket];
         const w = +(bet * mult).toFixed(2);
         totalWin += w;
@@ -764,39 +1163,34 @@ async function playPlinkoV6() {
       totalWin = capDemoWin(+totalWin.toFixed(2));
       newBal = +(getBal() + totalWin).toFixed(2);
     } else {
-      const data = await apiFetch("/api/play/plinko", { method: "POST", body: JSON.stringify({ bet, risk, rows, balls }) });
-      drops = data.drops; totalWin = data.win; newBal = data.balance;
+      const data = await apiFetch("/api/play/plinko", {
+        method: "POST",
+        body: JSON.stringify({ bet, risk, rows, balls })
+      });
+      const norm = normalizePlinkoResponse(data, rows, risk);
+      drops = norm.drops;
+      if (norm.rows !== rows) {
+        rows = norm.rows;
+        window._pv6Rows = rows;
+        syncPlinkoSelectionUI();
+        renderPlinkoBucketsV6();
+      }
+      totalWin = Number(data.win) || 0;
+      newBal = Number(data.balance);
     }
 
-    if (!window._pv6Turbo) {
-      const c = document.getElementById("plinkoCanvasV6");
-      const W = c ? c.width : 440, H = c ? c.height : 250;
-      const dx = Math.min(28, (W - 36) / (rows + 2));
-      const topY = 18, stepY = (H - 34) / rows;
-      const sample = drops.slice(0, 8);
-      for (let step = 0; step <= rows; step++) {
-        const pts = sample.map(d => {
-          let sum = 0;
-          for (let k = 0; k < step; k++) sum += d.path[k];
-          const x = W / 2 + (sum - step / 2) * dx;
-          return { x, y: topY + step * stepY };
-        });
-        drawPlinkoBoardV6(pts);
-        await v6Sleep(55);
-      }
+    if (drops && drops.length > 0) {
+      await runPlinkoAnimationV6(drops, rows, !!window._pv6Turbo);
     }
-    drops.forEach(d => {
-      const b = document.getElementById(`pv6b-${d.bucket}`);
-      if (b) { b.classList.add("hit"); safeTimeout(() => b.classList.remove("hit"), 360); }
-    });
-    drawPlinkoBoardV6([]);
-    applyBalance(newBal);
+    if (Number.isFinite(newBal)) applyBalance(newBal);
     const effM = totalBet > 0 ? (totalWin / totalBet).toFixed(2) : "0.00";
+    if (totalWin >= totalBet) playSFX("win");
     showOutcome("gameResult", totalBet, totalWin, `${rows} ряд. • ${balls} ш. • ${effM}×`, "plinko");
     pushGameHistory("plinko", `${effM}×`, totalWin >= totalBet ? "win" : "lose");
   } catch (e) {
-    showToast(e.message, "error");
+    showToast(e.message || "Ошибка Плинко", "error");
   } finally {
+    plinkoV6Engine.busy = false;
     setBtnDisabled("playBtn", false);
   }
 }
@@ -1184,83 +1578,496 @@ async function cashoutMergeV6() {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-// ==================== 10. STREET CHASE (2 CARS + POLICE BUST, SYNCHRONIZED) ====================
+// ==================== 10. VERTICAL STREET CHASE (2 CARS DRIVING VERTICALLY, DUAL BETS, INDEPENDENT POLICE BUST) ====================
+
+let mpRaceLastState = null;
+let mpRaceSyncPerf = 0;
+let mpRaceFeedKey = "";
+let mpRaceHistKey = "";
+let raceRoadScroll = 0;
+let raceLastFrameT = 0;
 
 function renderStreetChaseV6(box, histHtml) {
-  window._racePick = "car1";
+  mpRaceLastState = null;
+  mpRaceFeedKey = "";
+  mpRaceHistKey = "";
+  raceRoadScroll = 0;
+  raceLastFrameT = performance.now();
+
   box.innerHTML = `
     <div class="history-strip" id="raceHistStrip"></div>
-    <div class="bet-label"><span id="racePhaseLbl">Загрузка заезда...</span><span id="raceTimerLbl" style="color:var(--gold);">--</span></div>
-    <div class="race-track" id="raceTrack">
-      <div class="race-lane"><div class="race-finish"></div><div class="race-car" id="rcCar1">🏎️ <small style="color:#f87171;">#1</small></div></div>
-      <div class="race-lane"><div class="race-finish"></div><div class="race-car" id="rcCar2">🚗 <small style="color:#00e701;">#2</small></div></div>
-      <div class="race-lane"><div class="race-finish"></div><div class="race-car" id="rcPolice">🚓 <small style="color:#60a5fa;">КОПЫ</small></div></div>
+    <div class="sc-stage">
+      <canvas id="raceCanvasV6"></canvas>
+      <div class="sc-hud-top">
+        <span class="sc-pill" id="racePhaseLbl">Подключение...</span>
+        <span class="sc-pill" id="raceTimerLbl" style="color:var(--gold);">--</span>
+      </div>
+      <div class="sc-lane-badges">
+        <div class="sc-lane-badge" id="scBadge1">
+          <div class="sc-lb-name" style="color:#f87171;">🏎️ АВТО #1</div>
+          <div class="sc-lb-mult" id="scMult1" style="color:#fff;">1.00×</div>
+        </div>
+        <div class="sc-lane-badge" id="scBadge2">
+          <div class="sc-lb-name" style="color:#4ade80;">🚗 АВТО #2</div>
+          <div class="sc-lb-mult" id="scMult2" style="color:#fff;">1.00×</div>
+        </div>
+      </div>
     </div>
-    <div class="choice-group">
-      <button class="choice-btn selected" id="rp-car1" onclick="setRacePick('car1')">🏎️ Авто #1<br><small>2.35×</small></button>
-      <button class="choice-btn" id="rp-car2" onclick="setRacePick('car2')">🚗 Авто #2<br><small>2.35×</small></button>
-      <button class="choice-btn" id="rp-police" onclick="setRacePick('police')">🚓 Задержат<br><small>4.80×</small></button>
+
+    <div class="dual-crash-grid">
+      <div class="crash-slot-card" id="rcCard1">
+        <div class="crash-slot-title"><span style="color:#f87171;">🏎️ АВТО #1</span><span id="rcStatus1">Готов</span></div>
+        <div class="crash-slot-inputs">
+          <input type="number" id="rcBet1" value="1" min="0.1" step="0.5" placeholder="Ставка $">
+          <input type="number" id="rcAuto1" value="2.0" min="0" step="0.1" placeholder="Авто ×">
+        </div>
+        <button class="action-btn" id="rcBtn1" onclick="handleMPRaceBtn(1)">СТАВКА #1</button>
+      </div>
+      <div class="crash-slot-card" id="rcCard2">
+        <div class="crash-slot-title"><span style="color:#4ade80;">🚗 АВТО #2</span><span id="rcStatus2">Готов</span></div>
+        <div class="crash-slot-inputs">
+          <input type="number" id="rcBet2" value="1" min="0.1" step="0.5" placeholder="Ставка $">
+          <input type="number" id="rcAuto2" value="3.0" min="0" step="0.1" placeholder="Авто ×">
+        </div>
+        <button class="action-btn primary" id="rcBtn2" onclick="handleMPRaceBtn(2)">СТАВКА #2</button>
+      </div>
     </div>
-    ${betControlsHTML("ПОСТАВИТЬ НА ЗАЕЗД", "placeRaceBetV6()")}
-    <div class="section-title"><span>СТАВКИ ИГРОКОВ В ЗАЕЗДЕ</span></div>
-    <div class="mp-feed" id="raceFeed"></div>
+
+    <div class="section-title"><span>СТАВКИ В ЗАЕЗДЕ</span><span id="racePlayersCnt">0</span></div>
+    <div class="mp-feed" id="raceFeed"><div style="color:var(--muted);font-size:11.5px;">Ожидание ставок...</div></div>
   `;
   pollRaceStateV6();
-  v6PollTimer = setInterval(pollRaceStateV6, 450);
+  v6PollTimer = setInterval(pollRaceStateV6, 250);
+  startRaceRafV6();
 }
 
-function setRacePick(p) {
-  window._racePick = p;
-  ["car1","car2","police"].forEach(x => { const b = document.getElementById(`rp-${x}`); if (b) b.classList.toggle("selected", x === p); });
+function drawVerticalCar(ctx, x, y, primaryColor, accentColor, isEscaping, t) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Soft shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.roundRect(-17, -26, 34, 56, 10);
+  ctx.fill();
+
+  // Headlight beams (pointing UP — vertical driving!)
+  if (isEscaping) {
+    const beam = ctx.createLinearGradient(0, -28, 0, -92);
+    beam.addColorStop(0, "rgba(254, 240, 138, 0.36)");
+    beam.addColorStop(1, "rgba(254, 240, 138, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(-12, -26); ctx.lineTo(-26, -92); ctx.lineTo(-2, -92); ctx.lineTo(-5, -26);
+    ctx.moveTo(5, -26); ctx.lineTo(2, -92); ctx.lineTo(26, -92); ctx.lineTo(12, -26);
+    ctx.fill();
+
+    // Nitro exhaust flames (pointing DOWN)
+    const flameH = 11 + Math.sin(t * 0.045) * 5;
+    const fg = ctx.createLinearGradient(0, 26, 0, 26 + flameH);
+    fg.addColorStop(0, "#38bdf8");
+    fg.addColorStop(0.55, "#f59e0b");
+    fg.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(-8, 26); ctx.lineTo(-4, 26 + flameH); ctx.lineTo(0, 26);
+    ctx.moveTo(0, 26); ctx.lineTo(4, 26 + flameH); ctx.lineTo(8, 26);
+    ctx.fill();
+  }
+
+  // Wheels
+  ctx.fillStyle = "#09090b";
+  ctx.fillRect(-18, -19, 4, 12);
+  ctx.fillRect(14, -19, 4, 12);
+  ctx.fillRect(-18, 9, 4, 12);
+  ctx.fillRect(14, 9, 4, 12);
+
+  // Car body
+  ctx.fillStyle = primaryColor;
+  ctx.beginPath();
+  ctx.roundRect(-15, -27, 30, 54, 9);
+  ctx.fill();
+
+  // Center racing stripe
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(-2.5, -26, 5, 52);
+
+  // Windshield & rear window
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(-11, -13, 22, 11, 4);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(-10, 7, 20, 8, 3);
+  ctx.fill();
+
+  // Headlights & taillights
+  ctx.fillStyle = "#fef08a";
+  ctx.fillRect(-12, -27, 6, 3);
+  ctx.fillRect(6, -27, 6, 3);
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect(-12, 24, 6, 3);
+  ctx.fillRect(6, 24, 6, 3);
+
+  ctx.restore();
+}
+
+function drawPoliceCar(ctx, x, y, t, strobeActive) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.roundRect(-16, -24, 32, 52, 9);
+  ctx.fill();
+
+  // Body (dark navy + white doors/roof)
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(-14, -25, 28, 50, 8);
+  ctx.fill();
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(-13, -8, 26, 17);
+
+  // Windshield
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.roundRect(-10, -14, 20, 9, 3);
+  ctx.fill();
+
+  // Flashing red/blue siren bar
+  const redOn = Math.floor(t / 130) % 2 === 0;
+  ctx.fillStyle = redOn ? "#ef4444" : "#3b82f6";
+  ctx.fillRect(-10, -2, 10, 5);
+  ctx.fillStyle = redOn ? "#3b82f6" : "#ef4444";
+  ctx.fillRect(0, -2, 10, 5);
+
+  if (strobeActive) {
+    const glowColor = redOn ? "rgba(239,68,68,0.42)" : "rgba(59,130,246,0.42)";
+    const sg = ctx.createRadialGradient(0, 0, 4, 0, 0, 42);
+    sg.addColorStop(0, glowColor);
+    sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawStreetChaseFrameV6(now, c1Mult, c2Mult, c1Busted, c2Busted, phase) {
+  const canvas = document.getElementById("raceCanvasV6");
+  const setup = setupHiDPICanvas(canvas, 292);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+
+  const dt = Math.min(0.05, Math.max(0.001, (now - raceLastFrameT) / 1000));
+  raceLastFrameT = now;
+
+  const anyoneMoving = phase === "racing" && (!c1Busted || !c2Busted);
+  const speedPx = phase === "betting" ? 55 : (anyoneMoving ? 280 + Math.min(240, Math.max(c1Mult, c2Mult) * 28) : 0);
+  raceRoadScroll = (raceRoadScroll + speedPx * dt) % 44;
+
+  // Background asphalt
+  ctx.fillStyle = "#0b101d";
+  ctx.fillRect(0, 0, W, H);
+
+  const roadMargin = Math.max(18, W * 0.08);
+  const roadX = roadMargin;
+  const roadW = W - roadMargin * 2;
+  const lane1X = roadX + roadW * 0.25;
+  const lane2X = roadX + roadW * 0.75;
+
+  // Road surface
+  ctx.fillStyle = "#161d2f";
+  ctx.fillRect(roadX, 0, roadW, H);
+
+  // Subtle busted lane tint
+  if (c1Busted) {
+    ctx.fillStyle = "rgba(225, 29, 72, 0.14)";
+    ctx.fillRect(roadX, 0, roadW / 2, H);
+  }
+  if (c2Busted) {
+    ctx.fillStyle = "rgba(225, 29, 72, 0.14)";
+    ctx.fillRect(roadX + roadW / 2, 0, roadW / 2, H);
+  }
+
+  // Glowing side curbs
+  ctx.fillStyle = "#f43f5e";
+  ctx.fillRect(roadX - 3, 0, 3, H);
+  ctx.fillStyle = "#00e701";
+  ctx.fillRect(roadX + roadW, 0, 3, H);
+
+  // Scrolling dashed center lane divider
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([22, 22]);
+  ctx.lineDashOffset = -raceRoadScroll;
+  ctx.beginPath();
+  ctx.moveTo(W / 2, -44);
+  ctx.lineTo(W / 2, H + 44);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Speed streaks on sides when moving
+  if (anyoneMoving) {
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const sy = ((raceRoadScroll * 4 + i * 52) % (H + 40)) - 20;
+      const sx = i % 2 === 0 ? roadX + 10 : roadX + roadW - 10;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, sy + 18);
+      ctx.stroke();
+    }
+  }
+
+  // Compute vertical positions of Car #1 and Car #2
+  const baseCarY = H * 0.64;
+  const c1Climb = phase === "racing" && !c1Busted ? Math.min(48, Math.log(Math.max(1, c1Mult)) * 22) : 0;
+  const c2Climb = phase === "racing" && !c2Busted ? Math.min(48, Math.log(Math.max(1, c2Mult)) * 22) : 0;
+  const c1Bob = phase === "racing" && !c1Busted ? Math.sin(now * 0.0055) * 4 : 0;
+  const c2Bob = phase === "racing" && !c2Busted ? Math.cos(now * 0.0061 + 1.1) * 4 : 0;
+  const c1Sway = phase === "racing" && !c1Busted ? Math.sin(now * 0.0032) * 5 : 0;
+  const c2Sway = phase === "racing" && !c2Busted ? Math.cos(now * 0.0036) * 5 : 0;
+
+  const car1Y = baseCarY - c1Climb + c1Bob;
+  const car2Y = baseCarY - c2Climb + c2Bob;
+
+  // Draw Car #1 (Red GT) + Police #1
+  drawVerticalCar(ctx, lane1X + c1Sway, car1Y, "#ef4444", "#fecaca", phase === "racing" && !c1Busted, now);
+  if (c1Busted) {
+    drawPoliceCar(ctx, lane1X + 20, car1Y - 12, now, true);
+    ctx.fillStyle = "rgba(15,23,42,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(lane1X - 48, car1Y + 26, 96, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fb7185";
+    ctx.font = "800 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🚨 ЗАДЕРЖАНО", lane1X, car1Y + 41);
+  } else if (phase === "racing") {
+    const chaseOffset = 78 - Math.sin(now * 0.0024) * 14;
+    drawPoliceCar(ctx, lane1X - 4, Math.min(H - 14, car1Y + chaseOffset), now, true);
+  }
+
+  // Draw Car #2 (Neon Green GT) + Police #2
+  drawVerticalCar(ctx, lane2X + c2Sway, car2Y, "#10b981", "#bbf7d0", phase === "racing" && !c2Busted, now);
+  if (c2Busted) {
+    drawPoliceCar(ctx, lane2X - 20, car2Y - 12, now, true);
+    ctx.fillStyle = "rgba(15,23,42,0.85)";
+    ctx.beginPath();
+    ctx.roundRect(lane2X - 48, car2Y + 26, 96, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fb7185";
+    ctx.font = "800 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🚨 ЗАДЕРЖАНО", lane2X, car2Y + 41);
+  } else if (phase === "racing") {
+    const chaseOffset = 78 - Math.cos(now * 0.0027 + 0.7) * 14;
+    drawPoliceCar(ctx, lane2X + 4, Math.min(H - 14, car2Y + chaseOffset), now, true);
+  }
+}
+
+function startRaceRafV6() {
+  if (v6RafId) cancelAnimationFrame(v6RafId);
+  const frame = (now) => {
+    if (state.currentGame !== "race") { v6RafId = null; return; }
+    const st = mpRaceLastState;
+    let c1Mult = 1.0, c2Mult = 1.0, c1Busted = false, c2Busted = false, phase = "betting";
+
+    if (st) {
+      phase = st.phase || "betting";
+      const dtSec = Math.max(0, (now - mpRaceSyncPerf) / 1000);
+      const speed = Number(st.race_speed) || 0.09;
+      const baseElapsed = Number(st.elapsed) || 0;
+      const c1 = st.car1 || {};
+      const c2 = st.car2 || {};
+      c1Busted = !!c1.busted;
+      c2Busted = !!c2.busted;
+
+      const pLbl = document.getElementById("racePhaseLbl");
+      const tLbl = document.getElementById("raceTimerLbl");
+
+      if (phase === "betting") {
+        const rem = Math.max(0, (st.time_left_ms || 0) / 1000 - dtSec);
+        if (pLbl) pLbl.textContent = `Заезд #${st.round_id} • Ставки`;
+        if (tLbl) tLbl.textContent = `${rem.toFixed(1)}s`;
+      } else if (phase === "racing") {
+        const estMult = Math.exp(speed * (baseElapsed + dtSec));
+        c1Mult = c1Busted ? Number(c1.bust_point || c1.mult || 1) : Math.max(Number(c1.mult || 1), estMult);
+        c2Mult = c2Busted ? Number(c2.bust_point || c2.mult || 1) : Math.max(Number(c2.mult || 1), estMult);
+        if (pLbl) pLbl.textContent = `Заезд #${st.round_id} • ПОГОНЯ`;
+        if (tLbl) tLbl.textContent = "LIVE";
+
+        // Live 60fps cashout button text
+        [1, 2].forEach(car => {
+          const b = st.my_bets && st.my_bets[String(car)];
+          const busted = car === 1 ? c1Busted : c2Busted;
+          const m = car === 1 ? c1Mult : c2Mult;
+          if (b && !b.cashed_out && !b.lost && !busted) {
+            const btn = document.getElementById(`rcBtn${car}`);
+            if (btn) btn.textContent = `ЗАБРАТЬ $${(b.bet * m).toFixed(2)}`;
+          }
+        });
+      } else {
+        const rem = Math.max(0, (st.time_left_ms || 0) / 1000 - dtSec);
+        c1Mult = Number(c1.bust_point || c1.mult || 1);
+        c2Mult = Number(c2.bust_point || c2.mult || 1);
+        if (pLbl) pLbl.textContent = "🚨 ОБЕ МАШИНЫ ЗАДЕРЖАНЫ";
+        if (tLbl) tLbl.textContent = `${rem.toFixed(1)}s`;
+      }
+
+      const m1El = document.getElementById("scMult1");
+      const m2El = document.getElementById("scMult2");
+      const b1El = document.getElementById("scBadge1");
+      const b2El = document.getElementById("scBadge2");
+      if (m1El) {
+        m1El.textContent = c1Busted ? `🚨 ${c1Mult.toFixed(2)}×` : `${c1Mult.toFixed(2)}×`;
+        m1El.style.color = c1Busted ? "#fb7185" : (phase === "racing" ? "#00e701" : "#f8fafc");
+      }
+      if (m2El) {
+        m2El.textContent = c2Busted ? `🚨 ${c2Mult.toFixed(2)}×` : `${c2Mult.toFixed(2)}×`;
+        m2El.style.color = c2Busted ? "#fb7185" : (phase === "racing" ? "#00e701" : "#f8fafc");
+      }
+      if (b1El) b1El.classList.toggle("busted", c1Busted);
+      if (b2El) b2El.classList.toggle("busted", c2Busted);
+    }
+
+    drawStreetChaseFrameV6(now, c1Mult, c2Mult, c1Busted, c2Busted, phase);
+    v6RafId = requestAnimationFrame(frame);
+  };
+  v6RafId = requestAnimationFrame(frame);
 }
 
 async function pollRaceStateV6() {
-  if (state.currentGame !== "race") return;
+  if (state.currentGame !== "race" || v6PollBusy) return;
+  v6PollBusy = true;
   try {
     const st = await apiFetch("/api/mp/race/state");
+    if (state.currentGame !== "race") return;
+    mpRaceLastState = st;
+    mpRaceSyncPerf = performance.now();
+
     const hEl = document.getElementById("raceHistStrip");
     if (hEl && st.history) {
-      hEl.innerHTML = st.history.map(o => `<span class="hist-pill ${o==='police'?'gold':(o==='car1'?'red':'green')}">${o==='police'?'🚓':(o==='car1'?'🏎️#1':'🚗#2')}</span>`).join("");
-    }
-    const pLbl = document.getElementById("racePhaseLbl");
-    const tLbl = document.getElementById("raceTimerLbl");
-    const trk = document.getElementById("raceTrack");
-    if (trk) trk.classList.toggle("busted", !!st.busted);
-    if (pLbl && tLbl) {
-      if (st.phase === "betting") {
-        pLbl.textContent = `Заезд #${st.round_id} • Приём ставок`;
-        tLbl.textContent = `${(st.time_left_ms / 1000).toFixed(1)}s`;
-      } else if (st.phase === "racing") {
-        pLbl.textContent = st.busted ? "🚨 ПОЛИЦИЯ ПЕРЕКРЫЛА ТРАССУ!" : `Заезд #${st.round_id} • ГОНКА ИДЁТ!`;
-        tLbl.textContent = "LIVE";
-      } else {
-        const winTxt = st.outcome === "police" ? "🚓 ЗАДЕРЖАНЫ (4.80×)" : (st.outcome === "car1" ? "🏎️ ПОБЕДА #1 (2.35×)" : "🚗 ПОБЕДА #2 (2.35×)");
-        pLbl.textContent = winTxt;
-        tLbl.textContent = `${(st.time_left_ms / 1000).toFixed(1)}s`;
+      const hKey = JSON.stringify(st.history);
+      if (hKey !== mpRaceHistKey) {
+        mpRaceHistKey = hKey;
+        hEl.innerHTML = st.history.map(item => {
+          if (typeof item === "string") {
+            return `<span class="hist-pill">${escHtml(item)}</span>`;
+          }
+          const c1 = Number(item.car1 || 1).toFixed(2);
+          const c2 = Number(item.car2 || 1).toFixed(2);
+          return `<span class="hist-pill ${item.car1 >= 2 || item.car2 >= 2 ? 'win' : 'lose'}">#1 ${c1}× | #2 ${c2}×</span>`;
+        }).join("");
       }
     }
-    const c1 = document.getElementById("rcCar1"), c2 = document.getElementById("rcCar2"), cp = document.getElementById("rcPolice");
-    if (c1) c1.style.left = `${Math.min(82, st.car1_pos * 0.82)}%`;
-    if (c2) c2.style.left = `${Math.min(82, st.car2_pos * 0.82)}%`;
-    if (cp) cp.style.left = `${Math.min(82, st.police_pos * 0.82)}%`;
 
+    // Update Car #1 & Car #2 bet cards independently
+    [1, 2].forEach(car => {
+      const b = st.my_bets && st.my_bets[String(car)];
+      const carObj = car === 1 ? (st.car1 || {}) : (st.car2 || {});
+      const busted = !!carObj.busted;
+      const card = document.getElementById(`rcCard${car}`);
+      const btn = document.getElementById(`rcBtn${car}`);
+      const stLbl = document.getElementById(`rcStatus${car}`);
+      if (!btn || !stLbl || !card) return;
+
+      if (b && !b.cashed_out && !b.lost && !busted) {
+        card.classList.add("active-bet");
+        if (st.phase === "racing") {
+          btn.className = "action-btn success";
+          btn.disabled = false;
+          stLbl.textContent = `В погоне ($${b.bet})`;
+        } else {
+          btn.textContent = `ПРИНЯТА ($${b.bet})`;
+          btn.className = "action-btn";
+          btn.disabled = true;
+          stLbl.textContent = "Ожидание старта";
+        }
+      } else if (b && b.cashed_out) {
+        card.classList.remove("active-bet");
+        btn.textContent = `+$${Number(b.win).toFixed(2)} (${b.cashout_mult}×)`;
+        btn.className = "action-btn";
+        btn.disabled = true;
+        stLbl.textContent = "Ушёл от копов ✓";
+      } else {
+        card.classList.remove("active-bet");
+        if (st.phase === "betting") {
+          btn.textContent = `СТАВКА #${car}`;
+          btn.className = car === 1 ? "action-btn" : "action-btn primary";
+          btn.disabled = false;
+          stLbl.textContent = "Готов";
+        } else {
+          btn.textContent = busted ? "🚨 ЗАДЕРЖАНО" : "ЖДИТЕ ЗАЕЗД";
+          btn.className = car === 1 ? "action-btn" : "action-btn primary";
+          btn.disabled = true;
+          stLbl.textContent = (b && b.lost) ? "Задержано 🚨" : (busted ? "Задержано" : "В пути");
+        }
+      }
+    });
+
+    const cntEl = document.getElementById("racePlayersCnt");
     const feed = document.getElementById("raceFeed");
+    if (cntEl) cntEl.textContent = String(st.players_cnt || 0);
     if (feed) {
-      feed.innerHTML = (st.bets && st.bets.length)
-        ? st.bets.map(b => `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> → ${b.pick==='police'?'🚓':(b.pick==='car1'?'🏎️#1':'🚗#2')}</span><span style="color:${b.won?'#00e701':'var(--gold)'};">$${b.won ? '+' + b.win.toFixed(2) : b.bet.toFixed(2)}</span></div>`).join("")
-        : `<div style="color:var(--muted);font-size:11.5px;">Ставок в заезде пока нет</div>`;
+      const fKey = JSON.stringify(st.bets || []);
+      if (fKey !== mpRaceFeedKey) {
+        mpRaceFeedKey = fKey;
+        if (!st.bets || !st.bets.length) {
+          feed.innerHTML = `<div style="color:var(--muted);font-size:11.5px;">Ставок в заезде пока нет — ставьте на #1 и/или #2!</div>`;
+        } else {
+          feed.innerHTML = st.bets.map(b => {
+            const carTag = b.car === 1 ? `<span style="color:#f87171;">🏎️#1</span>` : `<span style="color:#4ade80;">🚗#2</span>`;
+            const badge = b.cashed_out
+              ? `<span style="color:#00e701;font-family:var(--font-mono);">+${Number(b.win).toFixed(2)}$ (${b.cashout_mult}×)</span>`
+              : (b.lost ? `<span style="color:#f43f5e;">🚨</span>` : `<span style="color:var(--gold);">$${Number(b.bet).toFixed(2)}</span>`);
+            return `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> ${carTag}</span>${badge}</div>`;
+          }).join("");
+        }
+      }
     }
   } catch {}
+  finally {
+    v6PollBusy = false;
+  }
 }
 
-async function placeRaceBetV6() {
-  if (state.isDemo) { showToast("Синхронные гонки работают на реальный баланс (выключите ДЕМО)", "warn"); return; }
-  const bet = getBet();
-  if (!bet) return;
+async function handleMPRaceBtn(car) {
+  if (state.isDemo) {
+    showToast("Street Chase работает на реальный баланс (выключите ДЕМО)", "warn");
+    return;
+  }
+  const st = mpRaceLastState;
+  const myB = st && st.my_bets && st.my_bets[String(car)];
+  const carObj = car === 1 ? (st && st.car1) : (st && st.car2);
+  if (myB && !myB.cashed_out && !myB.lost && st && st.phase === "racing" && !(carObj && carObj.busted)) {
+    try {
+      const res = await apiFetch("/api/mp/race/cashout", { method: "POST", body: JSON.stringify({ car }) });
+      applyBalance(res.balance);
+      playSFX("win");
+      haptic("medium");
+      showToast(`Авто #${car}: +$${Number(res.win).toFixed(2)} (${res.multiplier}×)!`, "success");
+      pollRaceStateV6();
+    } catch (e) { showToast(e.message, "error"); }
+    return;
+  }
+  const bet = parseFloat((document.getElementById(`rcBet${car}`) || {}).value || "0");
+  const auto = parseFloat((document.getElementById(`rcAuto${car}`) || {}).value || "0") || 0;
+  if (!bet || bet <= 0) { showToast("Введите корректную ставку", "error"); return; }
   try {
-    const res = await apiFetch("/api/mp/race/bet", { method: "POST", body: JSON.stringify({ bet, pick: window._racePick || "car1" }) });
+    const res = await apiFetch("/api/mp/race/bet", {
+      method: "POST",
+      body: JSON.stringify({ bet, car, pick: `car${car}`, auto_cashout: auto })
+    });
     applyBalance(res.balance);
-    showToast("Ставка на заезд принята!", "success");
+    haptic("light");
+    showToast(`Ставка на Авто #${car} ($${bet.toFixed(2)}) принята!`, "success");
     pollRaceStateV6();
   } catch (e) { showToast(e.message, "error"); }
 }
@@ -1420,19 +2227,22 @@ async function playMinecraftV6() {
   if (durTxt) durTxt.textContent = "6 / 6";
   if (durFill) { durFill.style.width = "100%"; durFill.style.background = "#00e701"; }
 
-  const stepMs = mcTurbo ? 115 : 340;
+  const stepMs = mcTurbo ? 70 : 210;
   for (let i = 0; i < (data.events || []).length; i++) {
     const ev = data.events[i];
     const bMeta = MC_BLOCKS_UI[ev.block_id] || MC_BLOCKS_UI.stone;
     const tMeta = MC_TIERS_UI[ev.tier] || MC_TIERS_UI[0];
 
-    if (pickEl) {
-      pickEl.classList.remove("swing");
-      void pickEl.offsetWidth;
-      pickEl.classList.add("swing");
+    if (pickEl && typeof pickEl.animate === "function") {
+      pickEl.animate([
+        { transform: "rotate(0deg) scale(1)" },
+        { transform: "rotate(-42deg) scale(1.12)" },
+        { transform: "rotate(12deg) scale(0.96)" },
+        { transform: "rotate(0deg) scale(1)" }
+      ], { duration: Math.min(180, stepMs), easing: "ease-out" });
     }
     if (blkEl && icoEl && nameEl) {
-      blkEl.className = `mc-active-block ${bMeta.cls} hit-shake`;
+      blkEl.className = `mc-active-block ${bMeta.cls}`;
       icoEl.textContent = bMeta.ico;
       nameEl.textContent = ev.event === "upgrade"
         ? `АПГРЕЙД → ${ev.tier_name.toUpperCase()}!`
@@ -1502,7 +2312,7 @@ function renderPvPArenaV6(box, histHtml) {
     <div id="gameResult" class="result-banner"></div>
   `;
   loadPvPRoomsV6();
-  v6PollTimer = setInterval(loadPvPRoomsV6, 3500);
+  v6PollTimer = setInterval(loadPvPRoomsV6, 3000);
 }
 
 function setPvPType(t) {
@@ -1511,9 +2321,11 @@ function setPvPType(t) {
 }
 
 async function loadPvPRoomsV6() {
-  if (state.currentGame !== "pvp") return;
+  if (state.currentGame !== "pvp" || v6PollBusy) return;
+  v6PollBusy = true;
   try {
     const d = await apiFetch("/api/pvp/list");
+    if (state.currentGame !== "pvp") return;
     const myId = state.user ? state.user.user_id : 0;
     const openEl = document.getElementById("pvpOpenList");
     const recEl = document.getElementById("pvpRecentList");
@@ -1536,6 +2348,9 @@ async function loadPvPRoomsV6() {
       ).join("") : "";
     }
   } catch {}
+  finally {
+    v6PollBusy = false;
+  }
 }
 
 async function createPvPRoomV6() {
