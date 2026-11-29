@@ -323,6 +323,7 @@ func main() {
 	shutCtx, cancelShut := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShut()
 	_ = httpServer.Shutdown(shutCtx)
+	srv.refundActiveMultiplayerBets(shutCtx)
 
 	bgDone := make(chan struct{})
 	go func() {

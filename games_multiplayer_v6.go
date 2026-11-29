@@ -284,8 +284,8 @@ func (s *Server) handleMPCrashBet(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if req.AutoCashout > 0 && req.AutoCashout < 1.05 {
-		writeError(w, http.StatusBadRequest, "Авто-вывод минимум 1.05x")
+	if math.IsNaN(req.AutoCashout) || math.IsInf(req.AutoCashout, 0) || req.AutoCashout < 0 || req.AutoCashout > 1000.0 || (req.AutoCashout > 0 && req.AutoCashout < 1.05) {
+		writeError(w, http.StatusBadRequest, "Авто-вывод должен быть от 1.05x до 1000x (или 0)")
 		return
 	}
 
@@ -426,6 +426,11 @@ func (s *Server) handleMPCrashCashout(w http.ResponseWriter, r *http.Request) {
 
 	newBal, err := s.creditAsyncWin(ctx, u.UserID, winCents, fmt.Sprintf("mp_crash:slot%d@%.2fx", req.Slot, mult))
 	if err != nil {
+		h.mu.Lock()
+		b.CashedOut = false
+		b.CashoutMult = 0
+		b.Win = 0
+		h.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, "DB error")
 		return
 	}
@@ -770,8 +775,8 @@ func (s *Server) handleMPRaceBet(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if req.AutoCashout > 0 && req.AutoCashout < 1.05 {
-		writeError(w, http.StatusBadRequest, "Авто-вывод минимум 1.05x")
+	if math.IsNaN(req.AutoCashout) || math.IsInf(req.AutoCashout, 0) || req.AutoCashout < 0 || req.AutoCashout > 1000.0 || (req.AutoCashout > 0 && req.AutoCashout < 1.05) {
+		writeError(w, http.StatusBadRequest, "Авто-вывод должен быть от 1.05x до 1000x (или 0)")
 		return
 	}
 
@@ -929,6 +934,11 @@ func (s *Server) handleMPRaceCashout(w http.ResponseWriter, r *http.Request) {
 
 	newBal, err := s.creditAsyncWin(ctx, u.UserID, winCents, fmt.Sprintf("race:car%d@%.2fx", car, mult))
 	if err != nil {
+		h.mu.Lock()
+		b.CashedOut = false
+		b.CashoutMult = 0
+		b.Win = 0
+		h.mu.Unlock()
 		writeError(w, http.StatusInternalServerError, "DB error")
 		return
 	}
@@ -959,6 +969,15 @@ type pvpRoomItem struct {
 
 func (s *Server) handlePvPList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	uid, err := s.authUserIDOnly(r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("pvp_list", uid, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, game_type, creator_id, creator_name, opponent_id, opponent_name, bet_cents, winner_id, status, result_detail
 		 FROM pvp_rooms
@@ -1220,6 +1239,10 @@ func (s *Server) handlePvPCancel(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	var req pvpRoomIDReq
 	if err := decodeJSON(r, &req); err != nil || req.RoomID <= 0 {
 		writeError(w, http.StatusBadRequest, "Некорректный ID комнаты")
@@ -1250,4 +1273,68 @@ func (s *Server) handlePvPCancel(w http.ResponseWriter, r *http.Request) {
 		"ok":      true,
 		"balance": toDollars(newBal),
 	})
+}
+
+// refundActiveMultiplayerBets возвращает активные нерассчитанные ставки MP Crash и Street Chase при graceful shutdown.
+func (s *Server) refundActiveMultiplayerBets(ctx context.Context) {
+	type refundItem struct {
+		userID int64
+		amount int64
+		meta   string
+	}
+	var refunds []refundItem
+
+	if s.mpCrash != nil {
+		h := s.mpCrash
+		h.mu.Lock()
+		if h.phase == "betting" || h.phase == "flying" {
+			for _, b := range h.bets {
+				if !b.CashedOut && !b.Lost && b.BetCents > 0 {
+					b.Lost = true
+					refunds = append(refunds, refundItem{
+						userID: b.UserID,
+						amount: b.BetCents,
+						meta:   fmt.Sprintf("mp_crash_shutdown_refund:r%d:slot%d", h.roundID, b.Slot),
+					})
+				}
+			}
+		}
+		h.mu.Unlock()
+	}
+
+	if s.mpRace != nil {
+		h := s.mpRace
+		h.mu.Lock()
+		if h.phase == "betting" || h.phase == "racing" {
+			for _, b := range h.bets {
+				if !b.CashedOut && !b.Lost && b.BetCents > 0 {
+					b.Lost = true
+					refunds = append(refunds, refundItem{
+						userID: b.UserID,
+						amount: b.BetCents,
+						meta:   fmt.Sprintf("race_shutdown_refund:r%d:car%d", h.roundID, b.Car),
+					})
+				}
+			}
+		}
+		h.mu.Unlock()
+	}
+
+	for _, rf := range refunds {
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			continue
+		}
+		var newBal int64
+		err = tx.QueryRow(ctx,
+			`UPDATE users SET balance_cents = balance_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+			rf.amount, rf.userID,
+		).Scan(&newBal)
+		if err == nil {
+			_ = logTransaction(ctx, tx, rf.userID, "refund", rf.amount, newBal, rf.meta)
+			_ = tx.Commit(ctx)
+		} else {
+			_ = tx.Rollback(ctx)
+		}
+	}
 }

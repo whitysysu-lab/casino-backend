@@ -128,6 +128,11 @@ func (s *Server) handleCryptoMinesReveal(w http.ResponseWriter, r *http.Request)
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var minesCount, active int
 	var minesStr, revStr string
@@ -216,6 +221,11 @@ func (s *Server) handleCryptoMinesCashout(w http.ResponseWriter, r *http.Request
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var active int
 	var minesStr, revStr string
@@ -366,6 +376,11 @@ func (s *Server) handleCryptoMergeFuse(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var tier, active int
 	err = tx.QueryRow(ctx,
@@ -438,6 +453,10 @@ func (s *Server) handleCryptoMergeCashout(w http.ResponseWriter, r *http.Request
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "DB error")
@@ -445,6 +464,11 @@ func (s *Server) handleCryptoMergeCashout(w http.ResponseWriter, r *http.Request
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var tier, active int
 	var mult float64
@@ -759,6 +783,11 @@ func (s *Server) handlePenaltySeriesKick(w http.ResponseWriter, r *http.Request)
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var step, maxSteps, active int
 	var histStr string
@@ -850,6 +879,10 @@ func (s *Server) handlePenaltySeriesCashout(w http.ResponseWriter, r *http.Reque
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "DB error")
@@ -857,6 +890,11 @@ func (s *Server) handlePenaltySeriesCashout(w http.ResponseWriter, r *http.Reque
 	}
 	defer tx.Rollback(ctx)
 
+		var _lockBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&_lockBal); err != nil {
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
 	var betCents int64
 	var step, active int
 	var mult float64

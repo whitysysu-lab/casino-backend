@@ -320,6 +320,10 @@ func (s *Server) handleMinesCashout(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -732,6 +736,10 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 
 	uid, err := s.authUserIDOnly(r)
 	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", uid, 45, 10*time.Second); err != nil {
 		writeHandledError(w, err)
 		return
 	}
@@ -1180,6 +1188,10 @@ func (s *Server) handleTowerCashout(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -1622,6 +1634,10 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -2010,6 +2026,10 @@ func (s *Server) handleChickenCashout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u, err := s.getCurrentUser(ctx, r)
 	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
 		writeHandledError(w, err)
 		return
 	}
