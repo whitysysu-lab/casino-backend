@@ -683,6 +683,13 @@ type caseItem struct {
 	Icon   string  `json:"icon"`
 }
 
+var casePrices = map[string]int64{
+	"bronze": 100,
+	"silver": 500,
+	"gold":   2000,
+	"royal":  5000,
+}
+
 var caseItems = []caseItem{
 	{Label: "0.2x", Name: "Кепка Street", Mult: 0.2, Weight: 400, Rarity: "common", Icon: "🧢"},
 	{Label: "0.5x", Name: "AirPods Pro", Mult: 0.5, Weight: 260, Rarity: "common", Icon: "🎧"},
