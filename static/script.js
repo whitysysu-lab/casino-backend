@@ -264,13 +264,13 @@ const PLINKO_BUCKETS = {
 };
 const CASE_PRICES = { bronze: 1, silver: 5, gold: 20, royal: 50 };
 const CASE_ITEMS = [
-  { label: "0.2x", mult: 0.2, weight: 400, rarity: "common", icon: "coin" },
-  { label: "0.5x", mult: 0.5, weight: 260, rarity: "common", icon: "cash" },
-  { label: "1.0x", mult: 1.0, weight: 150, rarity: "uncommon", icon: "bag" },
-  { label: "1.5x", mult: 1.5, weight: 90, rarity: "rare", icon: "ring" },
-  { label: "2.5x", mult: 2.5, weight: 55, rarity: "epic", icon: "diamond" },
-  { label: "5.0x", mult: 5.0, weight: 35, rarity: "legendary", icon: "crown" },
-  { label: "10.0x", mult: 10.0, weight: 10, rarity: "mythic", icon: "trophy" }
+  { label: "0.2x", name: "Кепка Street", mult: 0.2, weight: 400, rarity: "common", icon: "🧢" },
+  { label: "0.5x", name: "AirPods Pro", mult: 0.5, weight: 260, rarity: "common", icon: "🎧" },
+  { label: "1.0x", name: "Apple Watch", mult: 1.0, weight: 150, rarity: "uncommon", icon: "⌚" },
+  { label: "1.5x", name: "iPhone 16 Pro", mult: 1.5, weight: 90, rarity: "rare", icon: "📱" },
+  { label: "2.5x", name: "MacBook Pro", mult: 2.5, weight: 55, rarity: "epic", icon: "💻" },
+  { label: "5.0x", name: "Porsche 911", mult: 5.0, weight: 35, rarity: "legendary", icon: "🏎️" },
+  { label: "10.0x", name: "Супер-яхта", mult: 10.0, weight: 10, rarity: "mythic", icon: "🛥️" }
 ];
 const CASE_EMOJI_TO_SVG = { "🪙": "coin", "💵": "cash", "💰": "bag", "💍": "ring", "💎": "diamond", "👑": "crown", "🏆": "trophy" };
 const SCRATCH_SYM_TO_SVG = { "🍋": "lemon", "🍒": "cherry", "🔔": "bell", "💎": "diamond", "👑": "crown", "🍀": "clover" };
@@ -1317,17 +1317,26 @@ function openGame(game) {
     safeInterval(() => { blink = !blink; drawWheel(blink); }, 450);
   } else if (game === "hilo") {
     window._hiloDir = "high";
+    window._hiloTrail = window._hiloTrail || [];
     const curCard = state.isDemo ? state.demoHiloCard : state.hiloCard;
+    const suit = ["♠","♥","♦","♣"][curCard % 4];
+    const isRed = suit === "♥" || suit === "♦";
     box.innerHTML = `
-      <div style="text-align:center;margin:8px 0;">
-        <div style="font-size:11px;color:var(--muted);">Текущая карта (равная карта = проигрыш)</div>
-        <div id="hiloCardDisplay" style="font-size:52px;font-weight:900;margin:6px 0;">${cardLabel(curCard)}</div>
+      <div class="hilo-stage">
+        <div class="hilo-sub">Угадай следующую карту • Равная карта = проигрыш</div>
+        <div class="hilo-card-3d ${isRed ? 'red' : 'black'}" id="hiloCardDisplay">
+          <div class="hc-corner top"><span>${cardLabel(curCard)}</span><span>${suit}</span></div>
+          <div class="hc-center">${suit}</div>
+          <div class="hc-rank">${cardLabel(curCard)}</div>
+          <div class="hc-corner bot"><span>${cardLabel(curCard)}</span><span>${suit}</span></div>
+        </div>
+        <div class="hilo-trail" id="hiloTrail">${window._hiloTrail.map(x => `<span class="ht-chip">${x}</span>`).join("")}</div>
       </div>
       <div class="choice-group">
         <button class="choice-btn selected" id="hlHigh" onclick="setHilo('high')">⬆️ Выше</button>
         <button class="choice-btn" id="hlLow" onclick="setHilo('low')">⬇️ Ниже</button>
       </div>
-      ${betControlsHTML("Открыть карту", "playHilo")}
+      ${betControlsHTML("🃏 ОТКРЫТЬ КАРТУ", "playHilo")}
     `;
     updateHiloButtons();
   } else if (game === "plinko") {
@@ -1430,18 +1439,25 @@ function openGame(game) {
         <div class="roul-pointer"></div>
         <div class="roul-strip" id="caseStrip"></div>
       </div>
-      <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:6px;">Дроп: 0.2x • 0.5x • 1x • 1.5x • 2.5x • 5x • 10x</div>
+      <div class="case-loot-bar"><span>🧢 0.2×</span><span>🎧 0.5×</span><span>⌚ 1×</span><span>📱 1.5×</span><span>💻 2.5×</span><span>🏎️ 5×</span><span>🛥️ 10×</span></div>
       <button id="playBtn" class="action-btn" onclick="playCase()">Открыть кейс ($1)</button>
       <div id="gameResult" class="result-banner"></div>
     `;
     initCaseStrip();
   } else if (game === "blackjack") {
     box.innerHTML = `
-      <div style="text-align:center;">
-        <div style="font-size:11px;color:var(--muted);">Дилер (<b id="bjDealerScore">0</b>)</div>
+      <div class="bj-table">
+        <div class="bj-table-top">
+          <span class="bj-badge">ДИЛЕР • <b id="bjDealerScore">0</b></span>
+          <span class="bj-rules-pill">BJ 2.3× • Win 1.9× • Double & Surrender</span>
+        </div>
         <div class="cards-row" id="bjDealerCards"></div>
-        <div style="font-size:11px;color:var(--muted);margin-top:8px;">Ваши карты (<b id="bjPlayerScore">0</b>)</div>
+        <div class="bj-felt-divider"><span>BLACKJACK PAYS 2.3× • DEALER STANDS ON 17</span></div>
         <div class="cards-row" id="bjPlayerCards"></div>
+        <div class="bj-table-bot">
+          <span class="bj-badge me">ВЫ • <b id="bjPlayerScore">0</b></span>
+          <span class="bj-pot-pill" id="bjPotPill" style="display:none;">Ставка: $0.00</span>
+        </div>
       </div>
       <div class="bet-row" id="bjBetWrap">
         <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
@@ -1452,10 +1468,16 @@ function openGame(game) {
           <button class="chip-btn" onclick="setBetMax()">MAX</button>
         </div>
       </div>
-      <button id="bjStartBtn" class="action-btn" onclick="bjStart()">Раздать карты</button>
-      <div class="btn-row" id="bjActionBtns" style="display:none;">
-        <button class="action-btn primary" onclick="bjHit()">➕ Взять</button>
-        <button class="action-btn success" onclick="bjStand()">✋ Хватит</button>
+      <button id="bjStartBtn" class="action-btn" onclick="bjStart()">🃏 РАЗДАТЬ КАРТЫ</button>
+      <div id="bjActionBtns" style="display:none;">
+        <div class="btn-row">
+          <button class="action-btn primary" onclick="bjHit()">➕ Взять</button>
+          <button class="action-btn success" onclick="bjStand()">✋ Хватит</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button class="action-btn gold-btn" id="bjDoubleBtn" onclick="bjDouble()">⚡ Удвоить (×2)</button>
+          <button class="action-btn danger-soft" id="bjSurrBtn" onclick="bjSurrender()">🏳️ Сдаться (50%)</button>
+        </div>
       </div>
       <div id="gameResult" class="result-banner"></div>
     `;
@@ -1493,17 +1515,23 @@ function openGame(game) {
   } else if (game === "rps") {
     window._rpsChoice = "rock";
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-around;align-items:center;font-size:44px;margin:14px 0;">
-        <div id="rpsYou">${icon("rock", 44)}</div>
-        <div style="font-size:16px;font-weight:900;color:var(--muted);">VS</div>
-        <div id="rpsBot">${icon("help", 40)}</div>
+      <div class="rps-stage" id="rpsStage">
+        <div class="rps-fighter-box" id="rpsYouBox">
+          <div class="rps-lbl">ВЫ</div>
+          <div class="rps-hand" id="rpsYou">✊</div>
+        </div>
+        <div class="rps-vs-mid" id="rpsCountdown">VS</div>
+        <div class="rps-fighter-box" id="rpsBotBox">
+          <div class="rps-lbl">БОТ</div>
+          <div class="rps-hand" id="rpsBot">❔</div>
+        </div>
       </div>
       <div class="choice-group">
-        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">Камень</button>
-        <button class="choice-btn" id="rps-scissors" onclick="setRps('scissors')">Ножницы</button>
-        <button class="choice-btn" id="rps-paper" onclick="setRps('paper')">Бумага</button>
+        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">✊ Камень</button>
+        <button class="choice-btn" id="rps-scissors" onclick="setRps('scissors')">✂️ Ножницы</button>
+        <button class="choice-btn" id="rps-paper" onclick="setRps('paper')">📄 Бумага</button>
       </div>
-      ${betControlsHTML("Сыграть (1.85x)", "playRps")}
+      ${betControlsHTML("⚔️ БРОСИТЬ ВЫЗОВ (1.90×)", "playRps")}
     `;
   } else if (game === "penalty") {
     window._penZone = 0; window._penDiff = "normal";
@@ -2705,7 +2733,7 @@ async function playHilo() {
       const cur = state.demoHiloCard;
       const count = guess === "high" ? (14 - cur) : (cur - 2);
       if (count <= 0) throw new Error("Невозможный ход для этой карты");
-      const mult = Math.max(1.03, Math.round((11.7 / count) * 100) / 100);
+      const mult = Math.max(1.02, Math.round((11.7 / count) * 100) / 100);
       const next_card = Math.floor(Math.random() * 13) + 2;
       const is_win = guess === "high" ? next_card > cur : next_card < cur;
       const win = is_win ? capDemoWin(bet * mult) : 0;
@@ -2723,7 +2751,18 @@ async function playHilo() {
     }
 
     const hc = document.getElementById("hiloCardDisplay");
-    if (hc) hc.textContent = cardLabel(data.next_card);
+    if (hc) {
+      const suit = ["♠","♥","♦","♣"][Math.floor(Math.random() * 4)];
+      const isRed = suit === "♥" || suit === "♦";
+      const lbl = cardLabel(data.next_card);
+      hc.classList.remove("hilo-flip");
+      void hc.offsetWidth;
+      hc.className = `hilo-card-3d ${isRed ? 'red' : 'black'} hilo-flip`;
+      hc.innerHTML = `<div class="hc-corner top"><span>${lbl}</span><span>${suit}</span></div><div class="hc-center">${suit}</div><div class="hc-rank">${lbl}</div><div class="hc-corner bot"><span>${lbl}</span><span>${suit}</span></div>`;
+      window._hiloTrail = [...(window._hiloTrail || []).slice(-5), `${lbl}${suit}`];
+      const tr = document.getElementById("hiloTrail");
+      if (tr) tr.innerHTML = window._hiloTrail.map(x => `<span class="ht-chip">${x}</span>`).join("");
+    }
     updateHiloButtons();
     applyBalance(data.balance);
     showOutcome("gameResult", bet, data.win, `Выпала ${cardLabel(data.next_card)}`, "hilo");
@@ -3659,7 +3698,11 @@ function initCaseStrip(winItem = null) {
   if (!strip) return;
   const arr = Array.from({length: 45}, () => randomCaseItem());
   if (winItem) arr[34] = winItem;
-  strip.innerHTML = arr.map(it => `<div class="case-item rarity-${it.rarity}"><div>${icon(CASE_EMOJI_TO_SVG[it.icon] || it.icon, 26)}</div><div>${it.label}</div></div>`).join("");
+  strip.innerHTML = arr.map(it => {
+    const nm = it.name || (CASE_ITEMS.find(x => x.label === it.label)?.name) || "";
+    const ico = (it.icon && it.icon.length <= 4) ? it.icon : (CASE_ITEMS.find(x => x.label === it.label)?.icon || "🎁");
+    return `<div class="case-item rarity-${it.rarity}"><div class="ci-ico">${ico}</div><div class="ci-name">${nm}</div><div class="ci-mult">${it.label}</div></div>`;
+  }).join("");
   strip.style.transition = "none";
   strip.style.transform = "translateX(0px)";
 }
@@ -3685,7 +3728,7 @@ async function playCase() {
       data = await apiFetch("/api/play/cases", { method: "POST", body: JSON.stringify({ tier }) });
     }
 
-    const extra = `${data.item.icon} Дроп ${data.item.label}`;
+    const extra = `${data.item.icon} ${data.item_name || data.item.name || "Предмет"} (${data.item.label})`;
     if (reqTok !== screenToken) {
       applyBalance(data.balance);
       recordSessionBet("cases", cost, data.win, extra);
@@ -3752,14 +3795,25 @@ function bjCalc(hand) {
 function restoreBjUI() {
   const g = state.isDemo ? state.demoBj : state.activeBj;
   const bi = document.getElementById("betInput");
-  if (!g) { if (bi) bi.disabled = false; return; }
+  const pot = document.getElementById("bjPotPill");
+  if (!g) {
+    if (bi) bi.disabled = false;
+    if (pot) pot.style.display = "none";
+    return;
+  }
   if (bi) { bi.value = g.bet; bi.disabled = true; }
+  if (pot) { pot.style.display = "inline-flex"; pot.textContent = `Ставка: $${Number(g.bet).toFixed(2)}`; }
   renderCards("bjPlayerCards", g.player_hand);
   document.getElementById("bjPlayerScore").textContent = g.player_score;
   renderCards("bjDealerCards", g.dealer_visible);
   document.getElementById("bjDealerScore").textContent = g.dealer_visible_score;
   document.getElementById("bjStartBtn").style.display = "none";
-  document.getElementById("bjActionBtns").style.display = "flex";
+  document.getElementById("bjActionBtns").style.display = "block";
+  const can2 = (g.player_hand || []).length === 2;
+  const db = document.getElementById("bjDoubleBtn");
+  const sb = document.getElementById("bjSurrBtn");
+  if (db) db.disabled = !can2;
+  if (sb) sb.disabled = !can2;
 }
 
 function finishBjUI(data, bet) {
@@ -3793,7 +3847,7 @@ async function bjStart() {
       if (ps === 21 || ds === 21) {
         let win = 0, outcome = "lose";
         if (ps === 21 && ds === 21) { win = bet; outcome = "push"; }
-        else if (ps === 21) { win = capDemoWin(bet * 2.4); outcome = "blackjack"; }
+        else if (ps === 21) { win = capDemoWin(bet * 2.3); outcome = "blackjack"; }
         finishBjUI({ player_hand: p, player_score: ps, dealer_hand: d, dealer_score: ds, outcome, win, balance: prev - bet + win }, bet);
       } else {
         state.demoBj = { bet, deck, player_hand: p, player_score: ps, dealer_hand: d, dealer_visible: [d[0], "🂠"], dealer_visible_score: bjCalc([d[0]]) };
@@ -3904,6 +3958,64 @@ function bacVal(card) {
   const rk = parseCardRank(card);
   if (["10","J","Q","K"].includes(rk)) return 0;
   return rk === "A" ? 1 : (parseInt(rk, 10) || 0);
+}
+
+async function bjDouble() {
+  if (state.busy) return;
+  const reqTok = screenToken;
+  try {
+    state.busy = true; haptic("tap"); playSFX("tap");
+    if (state.isDemo) {
+      const g = state.demoBj;
+      if (!g || g.player_hand.length !== 2) return;
+      if (g.bet > getBal()) { showToast("Недостаточно демо-средств для удвоения", "error"); return; }
+      deductBetNow(g.bet);
+      g.bet = +(g.bet * 2).toFixed(2);
+      g.player_hand.push(g.deck.pop());
+      g.player_score = bjCalc(g.player_hand);
+      if (g.player_score > 21) {
+        finishBjUI({ player_hand: g.player_hand, player_score: g.player_score, dealer_hand: g.dealer_hand, dealer_score: bjCalc(g.dealer_hand), outcome: "bust", win: 0, balance: getBal() }, g.bet);
+      } else {
+        while (bjCalc(g.dealer_hand) < 17) g.dealer_hand.push(g.deck.pop());
+        const ds = bjCalc(g.dealer_hand);
+        let win = 0, outcome = "lose";
+        if (ds > 21 || g.player_score > ds) { win = capDemoWin(g.bet * 1.90); outcome = "win"; }
+        else if (g.player_score === ds) { win = g.bet; outcome = "push"; }
+        finishBjUI({ player_hand: g.player_hand, player_score: g.player_score, dealer_hand: g.dealer_hand, dealer_score: ds, outcome, win, balance: getBal() + win }, g.bet);
+      }
+      return;
+    }
+    const data = await apiFetch("/api/play/blackjack/double", { method: "POST", body: "{}" });
+    if (reqTok !== screenToken) { applyBalance(data.balance); state.activeBj = null; return; }
+    finishBjUI(data, data.bet || (state.activeBj ? state.activeBj.bet * 2 : 0));
+  } catch (e) {
+    if (reqTok === screenToken) showToast(e.message, "error");
+  } finally {
+    if (reqTok === screenToken) state.busy = false;
+  }
+}
+
+async function bjSurrender() {
+  if (state.busy) return;
+  const reqTok = screenToken;
+  try {
+    state.busy = true; haptic("tap"); playSFX("tap");
+    if (state.isDemo) {
+      const g = state.demoBj;
+      if (!g || g.player_hand.length !== 2) return;
+      const refund = +(g.bet * 0.5).toFixed(2);
+      finishBjUI({ player_hand: g.player_hand, player_score: g.player_score, dealer_hand: g.dealer_hand, dealer_score: bjCalc(g.dealer_hand), outcome: "surrender", win: refund, balance: getBal() + refund }, g.bet);
+      return;
+    }
+    const bet = state.activeBj ? state.activeBj.bet : 0;
+    const data = await apiFetch("/api/play/blackjack/surrender", { method: "POST", body: "{}" });
+    if (reqTok !== screenToken) { applyBalance(data.balance); state.activeBj = null; return; }
+    finishBjUI(data, bet);
+  } catch (e) {
+    if (reqTok === screenToken) showToast(e.message, "error");
+  } finally {
+    if (reqTok === screenToken) state.busy = false;
+  }
 }
 
 async function playBaccarat() {

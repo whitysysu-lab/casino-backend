@@ -239,60 +239,151 @@ function openGameV6(game, box, histHtml, maxBetTxt, maxAttr, maxWinTxt) {
   return false;
 }
 
-// ==================== 1. SUGAR RUSH 7×7 (SNAPPY FX + ANTE 2X + BONUS BUY) ====================
+// ==================== 1. SUGAR RUSH 7×7 + REEL ANIMATIONS & FULL BONUS ====================
+
+const SR_SYMS = ["🐻", "🍬", "🍭", "🍩", "🧁", "🍓", "⭐"];
+const PA_BONANZA_SYMS = ["🍌", "🍇", "🍉", "🍑", "🍎", "🍬", "🍏", "🟣", "❤️"];
+const PA_ZEUS_SYMS = ["💎", "🔷", "🟢", "🟡", "🔴", "🏺", "💍", "⏳", "👑"];
+const DOG_SYMS = ["10", "J", "Q", "K", "🦴", "📿", "🐶", "🌭", "🐕", "🏠"];
+
+function showSlotBonusIntroV6(boardId, title, sub) {
+  const board = document.getElementById(boardId);
+  if (!board) return;
+  const old = board.querySelector(".slot-bonus-intro");
+  if (old) old.remove();
+  const el = document.createElement("div");
+  el.className = "slot-bonus-intro";
+  el.innerHTML = `<div class="sbi-card"><div class="sbi-title">${escHtml(title)}</div><div class="sbi-sub">${escHtml(sub)}</div></div>`;
+  board.appendChild(el);
+  playSFX("bigwin");
+  haptic("win");
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 1050);
+}
+
+async function spinGridAnimV6(gridId, cols, syms, finalRenderFn) {
+  const el = document.getElementById(gridId);
+  if (!el) return;
+  const total = el.children.length || (cols * 5);
+  el.classList.add("slot-spinning");
+  playSFX("tick");
+  for (let f = 0; f < 4; f++) {
+    for (let i = 0; i < el.children.length; i++) {
+      const tile = el.children[i];
+      if (!tile.classList.contains("wild-sticky")) {
+        const sp = tile.querySelector("span") || tile;
+        sp.textContent = syms[Math.floor(Math.random() * syms.length)];
+      }
+    }
+    await v6Sleep(55);
+  }
+  el.classList.remove("slot-spinning");
+  finalRenderFn();
+  const tiles = el.children;
+  for (let i = 0; i < tiles.length; i++) {
+    const col = i % cols;
+    tiles[i].style.animationDelay = `${col * 38}ms`;
+    tiles[i].classList.add("slot-drop-in");
+  }
+  await v6Sleep(cols * 38 + 150);
+}
 
 function renderSugarRushV6(box, histHtml) {
   box.innerHTML = `
     ${histHtml}
-    <div class="fs-banner" id="srFsBanner"><span>🎁 FREE SPINS (множители сохраняются!)</span><span id="srFsCounter">1 / 8</span></div>
+    <div class="fs-banner" id="srFsBanner"><span>🍬 FREE SPINS (Липкие ×2–×128)</span><span id="srFsCounter">1 / 8</span></div>
     <div class="sr-board" id="srBoard">
       <div class="sr-hud">
-        <span>Кластеры 5+ • Споты до 128×</span>
-        <span class="sr-cascade-pill" id="srCascadeLbl">Готов</span>
+        <span>Sugar Rush 7×7 • Кластеры 5+</span>
+        <span class="sr-cascade-pill" id="srStatusLbl">Готов</span>
       </div>
       <div class="sr-grid" id="srGrid"></div>
     </div>
     ${betControlsHTML("КРУТИТЬ SUGAR RUSH", "playSugarV6('normal')", "syncV6BuyCost()")}
     ${v6BonusBarHTML("playSugarV6")}
   `;
-  const init = Array.from({ length: 49 }, () => Math.floor(Math.random() * 7));
-  drawSugarGridV6(init, new Array(49).fill(0), [], false);
+  drawSugarGridV6(Array.from({ length: 49 }, () => Math.floor(Math.random() * 7)), new Array(49).fill(0), []);
 }
 
-function drawSugarGridV6(grid, mults, exploded = [], tumble = false) {
+function drawSugarGridV6(grid, mults, exploded) {
   const el = document.getElementById("srGrid");
   if (!el) return;
-  const expSet = new Set(exploded);
-  el.innerHTML = grid.map((sym, idx) => {
-    const m = mults[idx] || 0;
-    const cls = [
-      "sr-cell",
-      m === 1 ? "marked" : "",
-      m >= 2 ? "has-mult" : "",
-      expSet.has(idx) ? "fx-burst" : "",
-      tumble ? "tumble-in" : ""
-    ].filter(Boolean).join(" ");
-    const badge = m >= 2 ? `<span class="sr-spot-badge">${m}×</span>` : "";
-    const svg = typeof candySVG === "function" ? candySVG(sym) : "🍬";
-    return `<div class="${cls}">${svg}${badge}</div>`;
+  const exSet = new Set(exploded || []);
+  el.innerHTML = grid.map((sym, i) => {
+    const m = (mults && mults[i]) || 0;
+    const spotCls = m >= 2 ? "spot-active" : (m === 1 ? "spot-marked" : "");
+    return `<div class="sr-cell ${spotCls} ${exSet.has(i) ? 'hit' : ''}">
+      <span>${SR_SYMS[sym] || "🍬"}</span>
+      ${m >= 2 ? `<span class="sr-spot-x">${m}×</span>` : (m === 1 ? `<span class="sr-spot-dot"></span>` : "")}
+    </div>`;
   }).join("");
 }
 
+function simSugarDemoSpinV6(hits) {
+  const grid = Array.from({ length: 49 }, () => Math.floor(Math.random() * 7));
+  const initial_grid = [...grid];
+  const steps = [];
+  let mult = 0;
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (let c = 0; c < 6; c++) {
+    const vis = new Array(49).fill(false), exploded = new Set();
+    let step_mult = 0;
+    for (let idx = 0; idx < 49; idx++) {
+      if (vis[idx]) continue;
+      const sym = grid[idx], q = [idx], comp = [];
+      vis[idx] = true;
+      while (q.length) {
+        const cur = q.pop(); comp.push(cur);
+        const r0 = Math.floor(cur / 7), c0 = cur % 7;
+        for (const [dr, dc] of dirs) {
+          const nr = r0 + dr, nc = c0 + dc;
+          if (nr >= 0 && nr < 7 && nc >= 0 && nc < 7) {
+            const ni = nr * 7 + nc;
+            if (!vis[ni] && grid[ni] === sym) { vis[ni] = true; q.push(ni); }
+          }
+        }
+      }
+      if (comp.length >= 5) {
+        let spot = 0;
+        for (const ci of comp) {
+          exploded.add(ci);
+          if (hits[ci] >= 2) spot += Math.min(128, 1 << (hits[ci] - 1));
+        }
+        if (spot === 0) spot = 1;
+        step_mult += +(0.45 * (1 + sym * 0.25) * (1 + (comp.length - 5) * 0.35) * spot).toFixed(2);
+      }
+    }
+    if (!exploded.size) break;
+    step_mult = +step_mult.toFixed(2);
+    mult = +(mult + step_mult).toFixed(2);
+    for (const ci of exploded) hits[ci]++;
+    for (let col = 0; col < 7; col++) {
+      const surv = [];
+      for (let row = 6; row >= 0; row--) if (!exploded.has(row * 7 + col)) surv.push(grid[row * 7 + col]);
+      while (surv.length < 7) surv.push(Math.floor(Math.random() * 7));
+      for (let row = 6; row >= 0; row--) grid[row * 7 + col] = surv[6 - row];
+    }
+    const multSnap = hits.map(h => h >= 2 ? Math.min(128, 1 << (h - 1)) : (h === 1 ? 1 : 0));
+    steps.push({ exploded: [...exploded], multipliers: multSnap, step_mult, next_grid: [...grid] });
+  }
+  return { initial_grid, steps, mult };
+}
+
 async function animateSugarSpinV6(spinData, hitsState, labelPrefix) {
-  const lbl = document.getElementById("srCascadeLbl");
-  drawSugarGridV6(spinData.initial_grid, hitsState, [], true);
-  await v6Sleep(150);
+  if (!spinData || !spinData.initial_grid) return;
+  const lbl = document.getElementById("srStatusLbl");
+  await spinGridAnimV6("srGrid", 7, SR_SYMS, () => drawSugarGridV6(spinData.initial_grid, hitsState, []));
   for (let i = 0; i < (spinData.steps || []).length; i++) {
     const st = spinData.steps[i];
     if (lbl) lbl.textContent = `${labelPrefix}Каскад ${i + 1} • +${st.step_mult}×`;
-    drawSugarGridV6(i === 0 ? spinData.initial_grid : spinData.steps[i - 1].next_grid, hitsState, st.exploded, false);
+    drawSugarGridV6(i === 0 ? spinData.initial_grid : spinData.steps[i - 1].next_grid, hitsState, st.exploded);
     playSFX("win");
-    haptic("light");
-    spawnFloatTag("srBoard", `+${st.step_mult}× ($${Number(st.step_win).toFixed(2)})`);
-    await v6Sleep(250);
-    for (let k = 0; k < 49; k++) hitsState[k] = st.multipliers[k] || hitsState[k];
-    drawSugarGridV6(st.next_grid, hitsState, [], true);
-    await v6Sleep(160);
+    haptic("tap");
+    await v6Sleep(260);
+    if (st.multipliers) {
+      for (let k = 0; k < 49; k++) hitsState[k] = st.multipliers[k];
+    }
+    drawSugarGridV6(st.next_grid, hitsState, []);
+    await v6Sleep(180);
   }
 }
 
@@ -301,77 +392,77 @@ async function playSugarV6(modeOverride) {
   const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
-  const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
+  const cost = mode === "buy" ? +(bet * 50).toFixed(2) : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
 
-  if (state.isDemo) {
-    if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
-    v6SlotBusy = true;
-    setBtnDisabled("playBtn", true);
-    deductBetNow(cost);
-    const mult = mode === "buy" ? +(12 + Math.random() * 65).toFixed(2) : (Math.random() < 0.36 ? +(0.8 + Math.random() * 4.5).toFixed(2) : 0);
-    const win = capDemoWin(+(bet * mult).toFixed(2));
-    drawSugarGridV6(Array.from({ length: 49 }, () => Math.floor(Math.random() * 7)), new Array(49).fill(0), [], true);
-    await v6Sleep(240);
-    if (win > 0) {
-      applyBalance(getBal() + win);
-      spawnFloatTag("srBoard", `+${mult}×`);
-      if (mult >= 10) showSlotBigWin("srBoard", "SUGAR BIG WIN!", win);
-    }
-    showOutcome("gameResult", cost, win, `${mult}× (ДЕМО)`, "slots");
-    pushGameHistory("slots", `${mult}×`, win > 0 ? "win" : "lose");
-    setBtnDisabled("playBtn", false);
-    v6SlotBusy = false;
-    return;
-  }
-
-  v6SlotBusy = true;
-  setBtnDisabled("playBtn", true);
+  v6SlotBusy = true; setBtnDisabled("playBtn", true);
   try {
-    const data = await apiFetch("/api/play/slots", {
-      method: "POST",
-      body: JSON.stringify({ bet, mode })
-    });
-    const hits = new Array(49).fill(0);
-    if (data.steps && data.steps.length) {
-      await animateSugarSpinV6({ initial_grid: data.initial_grid, steps: data.steps }, hits, "");
-    } else if (data.initial_grid) {
-      drawSugarGridV6(data.initial_grid, hits, [], true);
-      await v6Sleep(150);
+    let data;
+    if (state.isDemo) {
+      if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
+      deductBetNow(cost);
+      const hits = new Array(49).fill(0);
+      const base = mode === "buy" ? { initial_grid: Array.from({ length: 49 }, () => Math.floor(Math.random() * 7)), steps: [], mult: 0 } : simSugarDemoSpinV6(hits);
+      const bonus = mode === "buy" || (mode === "ante" ? Math.random() < 0.04 : Math.random() < 0.02);
+      const free_spins = [];
+      let totalMult = base.mult;
+      if (bonus) {
+        const fsHits = new Array(49).fill(1);
+        [16, 17, 23, 24].forEach(ci => fsHits[ci] = 2);
+        for (let i = 0; i < 8; i++) {
+          const sp = simSugarDemoSpinV6(fsHits);
+          free_spins.push(sp);
+          totalMult = +(totalMult + sp.mult).toFixed(2);
+        }
+      }
+      const win = capDemoWin(+(bet * totalMult).toFixed(2));
+      if (win > 0) applyBalance(getBal() + win);
+      data = { mode, cost, initial_grid: base.initial_grid, steps: base.steps, bonus_triggered: bonus, free_spins, multiplier: totalMult, win, balance: getBal() };
+    } else {
+      data = await apiFetch("/api/play/slots", { method: "POST", body: JSON.stringify({ bet, mode }) });
     }
 
+    const hitsState = new Array(49).fill(0);
+    const lbl = document.getElementById("srStatusLbl");
+    if (mode !== "buy") {
+      await animateSugarSpinV6({ initial_grid: data.initial_grid, steps: data.steps }, hitsState, "");
+    }
     if (data.bonus_triggered && data.free_spins && data.free_spins.length) {
       const fb = document.getElementById("srFsBanner");
       const fc = document.getElementById("srFsCounter");
+      for (let k = 0; k < 49; k++) if (hitsState[k] < 1) hitsState[k] = 1;
+      [16, 17, 23, 24].forEach(ci => { if (hitsState[ci] < 2) hitsState[ci] = 2; });
+      showSlotBonusIntroV6("srBoard", "🍬 SUGAR FREE SPINS!", `${data.free_spins.length} вращений • Липкие ×2–×128`);
+      await v6Sleep(950);
       if (fb) fb.classList.add("show");
-      showToast("🎁 БОНУСКА SUGAR RUSH: 8 FREE SPINS!", "success");
+      let fsCum = 0;
       for (let i = 0; i < data.free_spins.length; i++) {
-        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length}`;
-        await animateSugarSpinV6(data.free_spins[i], hits, `FS ${i + 1}: `);
+        const fs = data.free_spins[i];
+        fsCum = +(fsCum + (fs.mult || 0)).toFixed(2);
+        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length} • +${fsCum}×`;
+        await animateSugarSpinV6(fs, hitsState, `FS ${i + 1}: `);
+        await v6Sleep(140);
       }
       if (fb) fb.classList.remove("show");
     }
-
-    applyBalance(data.balance);
-    if (data.multiplier >= 10) showSlotBigWin("srBoard", data.bonus_triggered ? "BONUS WIN!" : "BIG WIN!", data.win);
-    const lbl = document.getElementById("srCascadeLbl");
-    if (lbl) lbl.textContent = data.win > 0 ? `Итого ${data.multiplier}×` : "Нет кластера";
-    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}`, "slots");
+    if (!state.isDemo) applyBalance(data.balance);
+    if (data.multiplier >= 10) showSlotBigWin("srBoard", "SUGAR MEGA WIN!", data.win);
+    if (lbl) lbl.textContent = data.win > 0 ? `Итого ${data.multiplier}×` : "Нет кластеров";
+    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}${state.isDemo ? " (ДЕМО)" : ""}`, "slots");
     pushGameHistory("slots", `${data.multiplier}×`, data.win > 0 ? "win" : "lose");
   } catch (e) {
     showToast(e.message, "error");
   } finally {
-    setBtnDisabled("playBtn", false);
-    v6SlotBusy = false;
+    setBtnDisabled("playBtn", false); v6SlotBusy = false;
   }
 }
 
-// ==================== 2 & 3. SWEET BONANZA & ZEUS OLYMPUS (6×5 + BOMBS + FREE SPINS) ====================
+// ==================== 2 & 3. SWEET BONANZA & ZEUS OLYMPUS (6×5 + REELS + FULL BONUS) ====================
 
 function renderPayAnywhereSlotV6(box, histHtml, gameId, title, syms, playFn) {
   window._paSyms = syms;
   box.innerHTML = `
     ${histHtml}
-    <div class="fs-banner" id="paFsBanner"><span>⚡ FREE SPINS (10 вращений)</span><span id="paFsCounter">1 / 10</span></div>
+    <div class="fs-banner" id="paFsBanner"><span>${gameId === "zeus" ? "⚡ ZEUS FREE SPINS (Глобал ×)" : "🍭 SWEET FREE SPINS (Бомбы до 100×)"}</span><span id="paFsCounter">1 / 10</span></div>
     <div class="sr-board" id="paBoard">
       <div class="sr-hud">
         <span>${escHtml(title)} • 8+ символов</span>
@@ -391,7 +482,55 @@ function drawPAGridV6(grid, hitIdx = [], syms = window._paSyms) {
   const el = document.getElementById("paGrid");
   if (!el) return;
   const hitSet = new Set(hitIdx);
-  el.innerHTML = grid.map((s, i) => `<div class="slot-tile ${hitSet.has(i) ? 'hit' : ''}">${syms[s] || "⭐"}</div>`).join("");
+  el.innerHTML = grid.map((s, i) => `<div class="slot-tile ${hitSet.has(i) ? 'hit' : ''}"><span>${syms[s] || "⭐"}</span></div>`).join("");
+}
+
+function simPASpinDemoV6(isFS, isZeus) {
+  const pool = isZeus ? [2, 2, 3, 4, 5, 8, 10, 15, 25, 50] : [2, 2, 3, 4, 5, 8, 10, 15, 25, 50, 100];
+  const drawSym = () => {
+    const r = Math.random();
+    if (r < 0.22) return 0; if (r < 0.42) return 1; if (r < 0.58) return 2;
+    if (r < 0.72) return 3; if (r < 0.83) return 4; if (r < 0.90) return 5;
+    if (r < 0.95) return 6; if (r < 0.985) return 7; return 8;
+  };
+  const grid = Array.from({ length: 30 }, drawSym);
+  const initial_grid = [...grid];
+  const steps = [];
+  let base_mult = 0;
+  for (let t = 0; t < 6; t++) {
+    const cnt = new Array(9).fill(0);
+    grid.forEach(s => cnt[s]++);
+    const exploded = new Set();
+    let step_mult = 0;
+    for (let sym = 0; sym < 9; sym++) {
+      if (cnt[sym] >= 8) {
+        step_mult += +(0.25 * (1 + sym * 0.45) * (cnt[sym] >= 12 ? 3 : cnt[sym] >= 10 ? 1.8 : 1)).toFixed(2);
+        grid.forEach((gs, idx) => { if (gs === sym) exploded.add(idx); });
+      }
+    }
+    if (!exploded.size) break;
+    step_mult = +step_mult.toFixed(2);
+    base_mult = +(base_mult + step_mult).toFixed(2);
+    for (let col = 0; col < 6; col++) {
+      const surv = [];
+      for (let row = 4; row >= 0; row--) if (!exploded.has(row * 6 + col)) surv.push(grid[row * 6 + col]);
+      while (surv.length < 5) surv.push(drawSym());
+      for (let row = 4; row >= 0; row--) grid[row * 6 + col] = surv[4 - row];
+    }
+    steps.push({ exploded: [...exploded], step_mult, next_grid: [...grid] });
+  }
+  const bombs = [];
+  let bomb_mult = 0;
+  if (base_mult > 0 && Math.random() < (isFS ? 0.50 : 0.14)) {
+    const nb = 1 + Math.floor(Math.random() * (isFS ? (isZeus ? 2 : 3) : 1));
+    for (let i = 0; i < nb; i++) {
+      const b = pool[Math.floor(Math.random() * pool.length)];
+      bombs.push(b);
+      bomb_mult += b;
+    }
+  }
+  const total_mult = bomb_mult > 0 ? +(base_mult * bomb_mult).toFixed(2) : base_mult;
+  return { initial_grid, steps, bombs, bomb_mult, base_mult, total_mult };
 }
 
 async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
@@ -399,73 +538,92 @@ async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
   const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
-  const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
-
-  if (state.isDemo) {
-    if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
-    v6SlotBusy = true; setBtnDisabled("playBtn", true);
-    deductBetNow(cost);
-    drawPAGridV6(Array.from({ length: 30 }, () => Math.floor(Math.random() * syms.length)), [], syms);
-    await v6Sleep(220);
-    const mult = mode === "buy" ? +(14 + Math.random() * 80).toFixed(2) : (Math.random() < 0.35 ? +(1 + Math.random() * 6).toFixed(2) : 0);
-    const win = capDemoWin(+(bet * mult).toFixed(2));
-    if (win > 0) applyBalance(getBal() + win);
-    showOutcome("gameResult", cost, win, `${mult}× (ДЕМО)`, gameId);
-    pushGameHistory(gameId, `${mult}×`, win > 0 ? "win" : "lose");
-    setBtnDisabled("playBtn", false); v6SlotBusy = false;
-    return;
-  }
+  const cost = mode === "buy" ? +(bet * 50).toFixed(2) : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
 
   v6SlotBusy = true; setBtnDisabled("playBtn", true);
   try {
-    const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify({ bet, mode }) });
+    let data;
+    if (state.isDemo) {
+      if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
+      deductBetNow(cost);
+      const isZeus = gameId === "zeus";
+      const base_spin = mode === "buy" ? { initial_grid: Array.from({ length: 30 }, () => Math.floor(Math.random() * 9)), steps: [], bombs: [], bomb_mult: 0, base_mult: 0, total_mult: 0 } : simPASpinDemoV6(false, isZeus);
+      const bonus = mode === "buy" || (mode === "ante" ? Math.random() < 0.04 : Math.random() < 0.02);
+      const free_spins = [];
+      let totalMult = base_spin.total_mult;
+      let globalMult = 0;
+      if (bonus) {
+        for (let i = 0; i < 10; i++) {
+          const sp = simPASpinDemoV6(true, isZeus);
+          if (isZeus && sp.base_mult > 0 && sp.bomb_mult > 0) {
+            globalMult = Math.min(150, globalMult + sp.bomb_mult);
+            sp.total_mult = +(sp.base_mult * globalMult).toFixed(2);
+          }
+          if (isZeus) sp.global_mult = globalMult;
+          free_spins.push(sp);
+          totalMult = +(totalMult + sp.total_mult).toFixed(2);
+        }
+      }
+      const win = capDemoWin(+(bet * totalMult).toFixed(2));
+      if (win > 0) applyBalance(getBal() + win);
+      data = { mode, cost, base_spin, bonus_triggered: bonus, free_spins, multiplier: totalMult, win, balance: getBal() };
+    } else {
+      data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify({ bet, mode }) });
+    }
+
     const statusLbl = document.getElementById("paStatusLbl");
     const bombsEl = document.getElementById("paBombs");
 
     const playOne = async (sp, tag) => {
       if (!sp || !sp.initial_grid) return;
-      drawPAGridV6(sp.initial_grid, [], syms);
-      if (bombsEl) bombsEl.innerHTML = (sp.bombs || []).map(b => `<span class="bomb-chip">${gameId === "zeus" ? "⚡" : "💣"} ${b}×</span>`).join("");
-      await v6Sleep(150);
+      if (bombsEl) bombsEl.innerHTML = "";
+      await spinGridAnimV6("paGrid", 6, syms, () => drawPAGridV6(sp.initial_grid, [], syms));
+      if (bombsEl && sp.bombs && sp.bombs.length) {
+        bombsEl.innerHTML = sp.bombs.map(b => `<span class="bomb-chip bomb-pop">${gameId === "zeus" ? "⚡" : "💣"} ${b}×</span>`).join("");
+      }
       for (let i = 0; i < (sp.steps || []).length; i++) {
         const st = sp.steps[i];
         if (statusLbl) statusLbl.textContent = `${tag}Каскад ${i + 1} • +${st.step_mult}×`;
         drawPAGridV6(i === 0 ? sp.initial_grid : sp.steps[i - 1].next_grid, st.exploded, syms);
         playSFX("win");
-        await v6Sleep(220);
+        haptic("tap");
+        await v6Sleep(260);
         drawPAGridV6(st.next_grid, [], syms);
-        await v6Sleep(140);
+        await v6Sleep(180);
       }
       if (sp.bomb_mult > 0 && sp.base_mult > 0) {
-        const gTxt = sp.global_mult ? `Глобал ${sp.global_mult}×` : `Бомбы ×${sp.bomb_mult}`;
+        const gTxt = sp.global_mult ? `⚡ Глобал ${sp.global_mult}×` : `💣 Бомбы ×${sp.bomb_mult}`;
+        playSFX("bigwin");
         spawnFloatTag("paBoard", `${gTxt} → ${sp.total_mult}×`);
-        await v6Sleep(240);
+        await v6Sleep(320);
       }
     };
 
-    if (data.base_spin && (data.base_spin.steps || []).length) {
+    if (mode !== "buy" && data.base_spin) {
       await playOne(data.base_spin, "");
-    } else if (data.base_spin) {
-      drawPAGridV6(data.base_spin.initial_grid, [], syms);
     }
 
     if (data.bonus_triggered && data.free_spins && data.free_spins.length) {
       const fb = document.getElementById("paFsBanner");
       const fc = document.getElementById("paFsCounter");
+      showSlotBonusIntroV6("paBoard", gameId === "zeus" ? "⚡ GATES OF OLYMPUS BONUS!" : "🍭 SWEET BONANZA BONUS!", `${data.free_spins.length} FREE SPINS`);
+      await v6Sleep(950);
       if (fb) fb.classList.add("show");
-      showToast(`🎁 БОНУСКА: ${data.free_spins.length} FREE SPINS!`, "success");
+      let fsCum = 0;
       for (let i = 0; i < data.free_spins.length; i++) {
         const fs = data.free_spins[i];
-        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length}` + (fs.global_mult ? ` • ⚡${fs.global_mult}×` : "");
+        fsCum = +(fsCum + (fs.total_mult || 0)).toFixed(2);
+        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length} • +${fsCum}×` + (fs.global_mult ? ` • ⚡${fs.global_mult}×` : "");
         await playOne(fs, `FS ${i + 1}: `);
+        await v6Sleep(140);
       }
       if (fb) fb.classList.remove("show");
     }
 
-    applyBalance(data.balance);
+    if (!state.isDemo) applyBalance(data.balance);
     if (data.multiplier >= 10) showSlotBigWin("paBoard", gameId === "zeus" ? "ZEUS MEGA WIN!" : "SWEET BIG WIN!", data.win);
     if (statusLbl) statusLbl.textContent = data.win > 0 ? `Итого ${data.multiplier}×` : "Нет совпадений";
-    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}`, gameId);
+    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}${state.isDemo ? " (ДЕМО)" : ""}`, gameId);
     pushGameHistory(gameId, `${data.multiplier}×`, data.win > 0 ? "win" : "lose");
   } catch (e) {
     showToast(e.message, "error");
@@ -475,15 +633,13 @@ async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
 }
 
 function playSweetBonanzaV6(m) {
-  runPASlotCallV6("sweetbonanza", "/api/play/sweetbonanza", ["🍌","🍇","🍉","🍑","🍎","🍬","🍏","🟣","❤️"], m);
+  runPASlotCallV6("sweetbonanza", "/api/play/sweetbonanza", PA_BONANZA_SYMS, m);
 }
 function playZeusV6(m) {
-  runPASlotCallV6("zeus", "/api/play/zeus", ["💎","🔷","🟢","🟡","🔴","🏺","💍","⏳","👑"], m);
+  runPASlotCallV6("zeus", "/api/play/zeus", PA_ZEUS_SYMS, m);
 }
 
-// ==================== 4. THE DOG HOUSE 5×3 (20 LINES + STICKY WILD 2x/3x) ====================
-
-const DOG_SYMS = ["10", "J", "Q", "K", "🦴", "📿", "🐶", "🌭", "🐕", "🏠"];
+// ==================== 4. THE DOG HOUSE 5×3 (REELS + STICKY WILD 2x/3x BONUS) ====================
 
 function renderDogHouseV6(box, histHtml) {
   box.innerHTML = `
@@ -516,54 +672,121 @@ function drawDogGridV6(grid, wilds, winCells) {
   }).join("");
 }
 
+function simDogDemoSpinV6(isFS, sticky) {
+  const lines = [
+    [1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],
+    [0,0,1,0,0],[2,2,1,2,2],[1,0,0,0,1],[1,2,2,2,1],[1,0,1,0,1],
+    [1,2,1,2,1],[0,1,0,1,0],[2,1,2,1,2],[0,1,1,1,0],[2,1,1,1,2]
+  ];
+  const grid = new Array(15).fill(0), wild_mults = new Array(15).fill(0);
+  const wc = isFS ? 0.08 : 0.08;
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 5; col++) {
+      const idx = row * 5 + col;
+      if (isFS && sticky[idx] > 0) {
+        grid[idx] = 9; wild_mults[idx] = sticky[idx];
+      } else if (col >= 1 && col <= 3 && Math.random() < wc) {
+        const wm = Math.random() < 0.35 ? 3 : 2;
+        grid[idx] = 9; wild_mults[idx] = wm;
+        if (isFS) sticky[idx] = wm;
+      } else {
+        grid[idx] = Math.floor(Math.random() * 9);
+      }
+    }
+  }
+  let mult = 0;
+  const winSet = new Set();
+  for (const ln of lines) {
+    const t = grid[ln[0] * 5];
+    if (t === 9) continue;
+    let cnt = 1, wb = 0, cells = [ln[0] * 5];
+    for (let col = 1; col < 5; col++) {
+      const idx = ln[col] * 5 + col;
+      if (grid[idx] === t || grid[idx] === 9) {
+        cnt++; cells.push(idx);
+        if (grid[idx] === 9) wb += wild_mults[idx];
+      } else break;
+    }
+    if (cnt >= 3) {
+      let p = (0.12 + t * 0.09) * (cnt === 5 ? 6 : cnt === 4 ? 2.2 : 1);
+      if (wb > 0) p *= wb;
+      mult += p;
+      cells.forEach(c => winSet.add(c));
+    }
+  }
+  return { grid, wild_mults, win_cells: [...winSet], mult: +mult.toFixed(2) };
+}
+
 async function playDogHouseV6(modeOverride) {
   if (v6SlotBusy) return;
   const bet = v6SafeBet();
   if (!bet) return;
   const mode = modeOverride === "buy" ? "buy" : (v6AnteOn ? "ante" : "normal");
-  const cost = mode === "buy" ? bet * 50 : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
-
-  if (state.isDemo) {
-    if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
-    v6SlotBusy = true; setBtnDisabled("playBtn", true);
-    deductBetNow(cost);
-    drawDogGridV6(Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)), new Array(15).fill(0), []);
-    await v6Sleep(220);
-    const mult = mode === "buy" ? +(15 + Math.random() * 70).toFixed(2) : (Math.random() < 0.36 ? +(0.8 + Math.random() * 5).toFixed(2) : 0);
-    const win = capDemoWin(+(bet * mult).toFixed(2));
-    if (win > 0) applyBalance(getBal() + win);
-    showOutcome("gameResult", cost, win, `${mult}× (ДЕМО)`, "doghouse");
-    pushGameHistory("doghouse", `${mult}×`, win > 0 ? "win" : "lose");
-    setBtnDisabled("playBtn", false); v6SlotBusy = false;
-    return;
-  }
+  const cost = mode === "buy" ? +(bet * 50).toFixed(2) : (mode === "ante" ? +(bet * 1.25).toFixed(2) : bet);
 
   v6SlotBusy = true; setBtnDisabled("playBtn", true);
   try {
-    const data = await apiFetch("/api/play/doghouse", { method: "POST", body: JSON.stringify({ bet, mode }) });
-    const lbl = document.getElementById("dhStatusLbl");
-    if (data.base_spin) {
-      drawDogGridV6(data.base_spin.grid, data.base_spin.wild_mults, data.base_spin.win_cells);
-      await v6Sleep(210);
+    let data;
+    if (state.isDemo) {
+      if (cost > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
+      deductBetNow(cost);
+      const sticky = new Array(15).fill(0);
+      const base_spin = mode === "buy" ? { grid: Array.from({ length: 15 }, () => Math.floor(Math.random() * 9)), wild_mults: new Array(15).fill(0), win_cells: [], mult: 0 } : simDogDemoSpinV6(false, sticky);
+      const bonus = mode === "buy" || (mode === "ante" ? Math.random() < 0.04 : Math.random() < 0.02);
+      const free_spins = [];
+      let totalMult = base_spin.mult;
+      if (bonus) {
+        const fsSticky = new Array(15).fill(0);
+        for (let i = 0; i < 9; i++) {
+          const sp = simDogDemoSpinV6(true, fsSticky);
+          free_spins.push(sp);
+          totalMult = +(totalMult + sp.mult).toFixed(2);
+        }
+      }
+      const win = capDemoWin(+(bet * totalMult).toFixed(2));
+      if (win > 0) applyBalance(getBal() + win);
+      data = { mode, cost, base_spin, bonus_triggered: bonus, free_spins, multiplier: totalMult, win, balance: getBal() };
+    } else {
+      data = await apiFetch("/api/play/doghouse", { method: "POST", body: JSON.stringify({ bet, mode }) });
     }
+
+    const lbl = document.getElementById("dhStatusLbl");
+    if (mode !== "buy" && data.base_spin) {
+      await spinGridAnimV6("dhGrid", 5, DOG_SYMS, () => drawDogGridV6(data.base_spin.grid, data.base_spin.wild_mults, data.base_spin.win_cells));
+      if (data.base_spin.mult > 0) {
+        playSFX("win");
+        spawnFloatTag("dhBoard", `+${data.base_spin.mult}×`);
+      }
+      await v6Sleep(220);
+    }
+
     if (data.bonus_triggered && data.free_spins && data.free_spins.length) {
       const fb = document.getElementById("dhFsBanner");
       const fc = document.getElementById("dhFsCounter");
+      showSlotBonusIntroV6("dhBoard", "🏠 DOG HOUSE BONUS!", `${data.free_spins.length} FREE SPINS • Липкие Wild 2×/3×`);
+      await v6Sleep(950);
       if (fb) fb.classList.add("show");
-      showToast("🏠 БОНУСКА DOG HOUSE: 9 FREE SPINS С ЛИПКИМИ WILD!", "success");
+      let fsCum = 0;
       for (let i = 0; i < data.free_spins.length; i++) {
         const fs = data.free_spins[i];
-        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length}`;
-        drawDogGridV6(fs.grid, fs.wild_mults, fs.win_cells);
-        if (fs.mult > 0) { playSFX("win"); spawnFloatTag("dhBoard", `+${fs.mult}×`); }
-        await v6Sleep(280);
+        fsCum = +(fsCum + (fs.mult || 0)).toFixed(2);
+        if (fc) fc.textContent = `${i + 1} / ${data.free_spins.length} • +${fsCum}×`;
+        if (lbl) lbl.textContent = `FS ${i + 1}: ${fs.mult > 0 ? `+${fs.mult}×` : "Крутим..."}`;
+        await spinGridAnimV6("dhGrid", 5, DOG_SYMS, () => drawDogGridV6(fs.grid, fs.wild_mults, fs.win_cells));
+        if (fs.mult > 0) {
+          playSFX(fs.mult >= 5 ? "bigwin" : "win");
+          haptic("tap");
+          spawnFloatTag("dhBoard", `+${fs.mult}×`);
+        }
+        await v6Sleep(260);
       }
       if (fb) fb.classList.remove("show");
     }
-    applyBalance(data.balance);
+
+    if (!state.isDemo) applyBalance(data.balance);
     if (data.multiplier >= 10) showSlotBigWin("dhBoard", "DOG HOUSE BIG WIN!", data.win);
     if (lbl) lbl.textContent = data.win > 0 ? `Итого ${data.multiplier}×` : "Мимо";
-    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}`, "doghouse");
+    showOutcome("gameResult", data.cost, data.win, `${data.multiplier}×${data.bonus_triggered ? " • БОНУС" : ""}${state.isDemo ? " (ДЕМО)" : ""}`, "doghouse");
     pushGameHistory("doghouse", `${data.multiplier}×`, data.win > 0 ? "win" : "lose");
   } catch (e) {
     showToast(e.message, "error");
@@ -1510,13 +1733,17 @@ async function cashoutCMV6() {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-// ==================== 9. CRYPTO MERGE (8 TIERS: DOGE -> WHALE 85x) ====================
+// ==================== 9. CRYPTO MERGE (NEON FUSION REACTOR • 8 TIERS) ====================
 
 const MERGE_TIERS = [
-  { name: "DOGE", mult: 1.0, ch: 100 }, { name: "TON", mult: 1.45, ch: 65 },
-  { name: "SOL", mult: 2.25, ch: 60 },  { name: "BNB", mult: 3.80, ch: 56 },
-  { name: "ETH", mult: 6.80, ch: 52 },  { name: "BTC", mult: 13.5, ch: 48 },
-  { name: "SATOSHI", mult: 30.0, ch: 42 }, { name: "WHALE", mult: 85.0, ch: 34 }
+  { name: "DOGE",    ico: "🐕", color: "#eab308", mult: 1.0,  ch: 100 },
+  { name: "TON",     ico: "💎", color: "#38bdf8", mult: 1.45, ch: 65 },
+  { name: "SOL",     ico: "🟣", color: "#a855f7", mult: 2.25, ch: 60 },
+  { name: "BNB",     ico: "🟡", color: "#f59e0b", mult: 3.80, ch: 56 },
+  { name: "ETH",     ico: "🔷", color: "#60a5fa", mult: 6.80, ch: 52 },
+  { name: "BTC",     ico: "₿",  color: "#f97316", mult: 13.5, ch: 48 },
+  { name: "SATOSHI", ico: "⚡", color: "#22d3ee", mult: 30.0, ch: 42 },
+  { name: "WHALE",   ico: "🐋", color: "#10b981", mult: 85.0, ch: 34 }
 ];
 let mgV6 = { active: false, bet: 0, tier: 0, mult: 1.0 };
 
@@ -1527,27 +1754,37 @@ function renderCryptoMergeV6(box, histHtml) {
     : { active: false, bet: 0, tier: 0, mult: 1.0 };
   box.innerHTML = `
     ${histHtml}
-    <div class="bet-label"><span>Уровень слияния</span><span id="mgMultLbl" style="color:var(--volt);">DOGE • 1.00×</span></div>
+    <div class="cm-reactor" id="mgReactor">
+      <div class="cm-reactor-hud">
+        <span class="cm-tier-pill" id="mgMultLbl">🐕 DOGE • 1.00×</span>
+        <span class="cm-chance-pill" id="mgChanceLbl">Шанс: 65%</span>
+      </div>
+      <div class="cm-core-stage">
+        <div class="cm-ring-outer"></div>
+        <div class="cm-orb cm-orb-l" id="mgOrbL">🐕</div>
+        <div class="cm-core-token" id="mgCoreToken">
+          <div class="cm-core-ico" id="mgCoreIco">🐕</div>
+          <div class="cm-core-name" id="mgCoreName">DOGE</div>
+          <div class="cm-core-mult" id="mgCoreMult">1.00×</div>
+        </div>
+        <div class="cm-orb cm-orb-r" id="mgOrbR">🐕</div>
+      </div>
+      <div class="cm-prob-track"><div class="cm-prob-fill" id="mgProbFill" style="width:65%;"></div></div>
+    </div>
     <div class="merge-ladder" id="mgLadder"></div>
-    ${betControlsHTML("НАЧАТЬ CRYPTO MERGE", "startMergeV6()")}
+    ${betControlsHTML("⚡ ЗАПУСТИТЬ РЕАКТОР", "startMergeV6()")}
     <div class="btn-row" id="mgActRow" style="display:none;">
       <button class="action-btn" id="mgFuseBtn" onclick="fuseMergeV6()">⚡ СЛИЯНИЕ → TON (65%)</button>
       <button class="action-btn success" id="mgCashBtn" onclick="cashoutMergeV6()">ЗАБРАТЬ</button>
     </div>
     <div id="gameResult" class="result-banner"></div>
   `;
-  drawMergeLadder();
+  updateMergeReactorUI();
   if (saved) {
     const bi = document.getElementById("betInput");
     if (bi) bi.value = mgV6.bet;
     const row = document.getElementById("mgActRow");
     if (row) row.style.display = "flex";
-    const curT = MERGE_TIERS[mgV6.tier] || MERGE_TIERS[0];
-    const nxtT = MERGE_TIERS[mgV6.tier + 1];
-    const ml = document.getElementById("mgMultLbl");
-    if (ml) ml.textContent = `${curT.name} • ${mgV6.mult}×`;
-    const fb = document.getElementById("mgFuseBtn");
-    if (fb && nxtT) fb.textContent = `⚡ → ${nxtT.name} (${nxtT.ch}%)`;
     const cb = document.getElementById("mgCashBtn");
     if (cb) {
       cb.disabled = mgV6.tier < 1;
@@ -1556,12 +1793,29 @@ function renderCryptoMergeV6(box, histHtml) {
   }
 }
 
+function updateMergeReactorUI() {
+  const cur = MERGE_TIERS[mgV6.tier] || MERGE_TIERS[0];
+  const nxt = MERGE_TIERS[mgV6.tier + 1];
+  const core = document.getElementById("mgCoreToken");
+  if (core) core.style.setProperty("--cm-accent", cur.color);
+  const ico = document.getElementById("mgCoreIco"); if (ico) ico.textContent = cur.ico;
+  const nm = document.getElementById("mgCoreName"); if (nm) nm.textContent = cur.name;
+  const mt = document.getElementById("mgCoreMult"); if (mt) mt.textContent = `${mgV6.mult}×`;
+  const oL = document.getElementById("mgOrbL"); if (oL) oL.textContent = cur.ico;
+  const oR = document.getElementById("mgOrbR"); if (oR) oR.textContent = nxt ? nxt.ico : cur.ico;
+  const ml = document.getElementById("mgMultLbl"); if (ml) ml.textContent = `${cur.ico} ${cur.name} • ${mgV6.mult}×`;
+  const cl = document.getElementById("mgChanceLbl"); if (cl) cl.textContent = nxt ? `След. ${nxt.name}: ${nxt.ch}%` : "МАКС. УРОВЕНЬ!";
+  const pf = document.getElementById("mgProbFill"); if (pf) pf.style.width = `${nxt ? nxt.ch : 100}%`;
+  const fb = document.getElementById("mgFuseBtn"); if (fb && nxt) fb.textContent = `⚡ СЛИЯНИЕ → ${nxt.ico} ${nxt.name} (${nxt.ch}%)`;
+  drawMergeLadder();
+}
+
 function drawMergeLadder() {
   const el = document.getElementById("mgLadder");
   if (!el) return;
   el.innerHTML = MERGE_TIERS.map((t, i) => {
     const cls = i === mgV6.tier && mgV6.active ? "cur" : (i < mgV6.tier && mgV6.active ? "passed" : "");
-    return `<div class="merge-tier-box ${cls}"><div>${t.name}</div><div style="font-family:var(--font-mono);color:var(--gold);">${t.mult}×</div></div>`;
+    return `<div class="merge-tier-box ${cls}" style="${cls === 'cur' ? `border-color:${t.color};box-shadow:0 0 12px ${t.color}55;` : ''}"><div>${t.ico} ${t.name}</div><div style="font-family:var(--font-mono);color:var(--gold);">${t.mult}×</div></div>`;
   }).join("");
 }
 
@@ -1580,85 +1834,98 @@ async function startMergeV6() {
       state.activeCryptoMerge = { bet, tier: 0, multiplier: 1.0, potential_win: bet };
     } catch (e) { showToast(e.message, "error"); return; }
   }
-  drawMergeLadder();
+  playSFX("tap");
+  updateMergeReactorUI();
   document.getElementById("mgActRow").style.display = "flex";
-  document.getElementById("mgFuseBtn").textContent = `⚡ СЛИЯНИЕ → ${MERGE_TIERS[1].name} (${MERGE_TIERS[1].ch}%)`;
   document.getElementById("mgCashBtn").disabled = true;
+  document.getElementById("mgCashBtn").textContent = "ЗАБРАТЬ";
 }
 
 async function fuseMergeV6() {
   if (!mgV6.active) return;
+  const reactor = document.getElementById("mgReactor");
+  const fb = document.getElementById("mgFuseBtn");
+  if (fb) fb.disabled = true;
+  if (reactor) { reactor.classList.remove("cm-win-fx", "cm-rug-fx"); reactor.classList.add("cm-fusing"); }
+  playSFX("tick");
+  await v6Sleep(380);
+
   let d;
   if (state.isDemo) {
     const nt = mgV6.tier + 1;
     const cfg = MERGE_TIERS[nt];
     if (Math.random() * 100 >= cfg.ch) {
-      d = { status: "burned", balance: getBal() };
-    } else {
-      mgV6.tier = nt; mgV6.mult = cfg.mult;
+      d = { status: "rug", balance: getBal() };
+    } else if (nt === MERGE_TIERS.length - 1) {
       const win = capDemoWin(+(mgV6.bet * cfg.mult).toFixed(2));
-      if (nt === MERGE_TIERS.length - 1) {
-        applyBalance(getBal() + win);
-        d = { status: "won", tier: nt, token: cfg.name, multiplier: cfg.mult, win, balance: getBal() };
-      } else {
-        const nxt = MERGE_TIERS[nt + 1];
-        d = { status: "merged", tier: nt, token: cfg.name, multiplier: cfg.mult, potential_win: win, next_token: nxt.name, next_chance: nxt.ch };
-      }
+      applyBalance(getBal() + win);
+      d = { status: "max_win", tier: nt, token: cfg.name, multiplier: cfg.mult, win, balance: getBal() };
+    } else {
+      d = { status: "merged", tier: nt, token: cfg.name, multiplier: cfg.mult, potential_win: capDemoWin(+(mgV6.bet * cfg.mult).toFixed(2)) };
     }
   } else {
-    try { d = await apiFetch("/api/play/cryptomerge/fuse", { method: "POST" }); }
-    catch (e) { showToast(e.message, "error"); return; }
+    try {
+      d = await apiFetch("/api/play/cryptomerge/fuse", { method: "POST", body: "{}" });
+    } catch (e) {
+      if (reactor) reactor.classList.remove("cm-fusing");
+      if (fb) fb.disabled = false;
+      showToast(e.message, "error");
+      return;
+    }
   }
 
-  if (d.status === "burned") {
+  if (reactor) reactor.classList.remove("cm-fusing");
+  if (fb) fb.disabled = false;
+
+  if (d.status === "rug") {
     mgV6.active = false;
-    if (!state.isDemo) state.activeCryptoMerge = null;
+    state.activeCryptoMerge = null;
+    if (reactor) { reactor.classList.add("cm-rug-fx"); setTimeout(() => reactor.classList.remove("cm-rug-fx"), 650); }
+    playSFX("boom"); haptic("lose");
     document.getElementById("mgActRow").style.display = "none";
-    playSFX("lose");
-    showOutcome("gameResult", mgV6.bet, 0, "🔥 Ликвидация токена!", "cryptomerge");
-    pushGameHistory("cryptomerge", "BURN", "lose");
-  } else if (d.status === "won") {
-    mgV6.active = false;
-    if (!state.isDemo) state.activeCryptoMerge = null;
-    document.getElementById("mgActRow").style.display = "none";
+    showOutcome("gameResult", mgV6.bet, 0, "💀 RUG PULL — токен сгорел", "cryptomerge");
+    pushGameHistory("cryptomerge", "RUG", "lose");
+  } else if (d.status === "max_win") {
+    mgV6.tier = d.tier; mgV6.mult = d.multiplier; mgV6.active = false;
+    state.activeCryptoMerge = null;
     applyBalance(d.balance);
-    playSFX("win");
-    showOutcome("gameResult", mgV6.bet, d.win, `WHALE 85×!`, "cryptomerge");
-    pushGameHistory("cryptomerge", "85×", "win");
+    if (reactor) reactor.classList.add("cm-win-fx");
+    playSFX("bigwin"); haptic("win");
+    document.getElementById("mgActRow").style.display = "none";
+    showOutcome("gameResult", mgV6.bet, d.win, `🐋 WHALE ${d.multiplier}×!`, "cryptomerge");
+    pushGameHistory("cryptomerge", `${d.multiplier}×`, "win");
   } else {
     mgV6.tier = d.tier; mgV6.mult = d.multiplier;
-    if (!state.isDemo) state.activeCryptoMerge = { bet: mgV6.bet, tier: d.tier, multiplier: d.multiplier, potential_win: d.potential_win };
-    document.getElementById("mgMultLbl").textContent = `${d.token} • ${d.multiplier}×`;
-    document.getElementById("mgFuseBtn").textContent = `⚡ → ${d.next_token} (${d.next_chance}%)`;
+    if (!state.isDemo) state.activeCryptoMerge = { bet: mgV6.bet, tier: mgV6.tier, multiplier: mgV6.mult, potential_win: d.potential_win };
+    if (reactor) { reactor.classList.add("cm-win-fx"); setTimeout(() => reactor.classList.remove("cm-win-fx"), 500); }
+    playSFX("win"); haptic("tap");
+    spawnFloatTag("mgReactor", `${MERGE_TIERS[mgV6.tier].ico} ${d.multiplier}×`);
     const cb = document.getElementById("mgCashBtn");
-    cb.disabled = false;
-    cb.textContent = `ЗАБРАТЬ $${Number(d.potential_win).toFixed(2)}`;
-    playSFX("win");
+    if (cb) { cb.disabled = false; cb.textContent = `ЗАБРАТЬ $${Number(d.potential_win).toFixed(2)}`; }
   }
-  drawMergeLadder();
+  updateMergeReactorUI();
 }
 
 async function cashoutMergeV6() {
   if (!mgV6.active || mgV6.tier < 1) return;
+  let d;
   if (state.isDemo) {
     const win = capDemoWin(+(mgV6.bet * mgV6.mult).toFixed(2));
     applyBalance(getBal() + win);
-    mgV6.active = false;
-    document.getElementById("mgActRow").style.display = "none";
-    showOutcome("gameResult", mgV6.bet, win, `${MERGE_TIERS[mgV6.tier].name} ${mgV6.mult}×`, "cryptomerge");
-    pushGameHistory("cryptomerge", `${mgV6.mult}×`, "win");
-    return;
+    d = { multiplier: mgV6.mult, win, balance: getBal() };
+  } else {
+    try {
+      d = await apiFetch("/api/play/cryptomerge/cashout", { method: "POST", body: "{}" });
+      applyBalance(d.balance);
+    } catch (e) { showToast(e.message, "error"); return; }
   }
-  try {
-    const d = await apiFetch("/api/play/cryptomerge/cashout", { method: "POST" });
-    mgV6.active = false;
-    state.activeCryptoMerge = null;
-    document.getElementById("mgActRow").style.display = "none";
-    applyBalance(d.balance);
-    playSFX("win");
-    showOutcome("gameResult", mgV6.bet, d.win, `${d.token} ${d.multiplier}×`, "cryptomerge");
-    pushGameHistory("cryptomerge", `${d.multiplier}×`, "win");
-  } catch (e) { showToast(e.message, "error"); }
+  mgV6.active = false;
+  state.activeCryptoMerge = null;
+  document.getElementById("mgActRow").style.display = "none";
+  playSFX("bigwin"); haptic("win");
+  showOutcome("gameResult", mgV6.bet, d.win, `Фиксация ${d.multiplier}×`, "cryptomerge");
+  pushGameHistory("cryptomerge", `${d.multiplier}×`, "win");
+  updateMergeReactorUI();
 }
 
 // ==================== 10. VERTICAL STREET CHASE (2 CARS DRIVING VERTICALLY, DUAL BETS, INDEPENDENT POLICE BUST) ====================
@@ -2155,28 +2422,49 @@ async function handleMPRaceBtn(car) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-// ==================== 11. MINECRAFT (КИРКА: АПГРЕЙД + ВЕРСТАК + ПОЛОМКА) ====================
+// ==================== 11. MINECRAFT (ПРОЧНОСТЬ БЛОКОВ, ТРЕЩИНЫ, MP3-ЗВУКИ) ====================
 
 const MC_TIERS_UI = [
-  { id: "wood",      name: "Деревянная",  mult: 1.0,  maxDur: 6,  color: "#b45309", icon: "🪵" },
-  { id: "stone",     name: "Каменная",    mult: 1.6,  maxDur: 7,  color: "#94a3b8", icon: "🪨" },
-  { id: "iron",      name: "Железная",    mult: 2.6,  maxDur: 8,  color: "#e2e8f0", icon: "⛏️" },
-  { id: "gold",      name: "Золотая",     mult: 4.2,  maxDur: 8,  color: "#facc15", icon: "🟨" },
-  { id: "diamond",   name: "Алмазная",    mult: 7.5,  maxDur: 9,  color: "#38bdf8", icon: "💎" },
-  { id: "netherite", name: "Незеритовая", mult: 15.0, maxDur: 10, color: "#a855f7", icon: "🔥" }
+  { id: "wood",      name: "Деревянная",  mult: 1.0,  maxDur: 14, color: "#b45309", icon: "🪵" },
+  { id: "stone",     name: "Каменная",    mult: 1.6,  maxDur: 18, color: "#94a3b8", icon: "🪨" },
+  { id: "iron",      name: "Железная",    mult: 2.6,  maxDur: 22, color: "#e2e8f0", icon: "⛏️" },
+  { id: "gold",      name: "Золотая",     mult: 4.2,  maxDur: 24, color: "#facc15", icon: "🟨" },
+  { id: "diamond",   name: "Алмазная",    mult: 7.5,  maxDur: 28, color: "#38bdf8", icon: "💎" },
+  { id: "netherite", name: "Незеритовая", mult: 15.0, maxDur: 34, color: "#a855f7", icon: "🔥" }
 ];
 
 const MC_BLOCKS_UI = {
-  dirt:      { ico: "🟫", cls: "mcb-dirt",      short: "Земля" },
-  stone:     { ico: "🪨", cls: "mcb-stone",     short: "Камень" },
-  coal:      { ico: "⬛", cls: "mcb-coal",      short: "Уголь" },
-  iron:      { ico: "⛓️", cls: "mcb-iron",      short: "Железо" },
-  gold:      { ico: "🟨", cls: "mcb-gold",      short: "Золото" },
-  diamond:   { ico: "💎", cls: "mcb-diamond",   short: "Алмаз" },
-  obsidian:  { ico: "🟪", cls: "mcb-obsidian",  short: "Обсидиан" },
-  upgrade:   { ico: "⬆️", cls: "mcb-upgrade",   short: "Апгрейд" },
-  workbench: { ico: "🛠️", cls: "mcb-workbench", short: "Верстак" }
+  dirt:      { ico: "🟫", cls: "mcb-dirt",      short: "Земля",    hp: 2 },
+  stone:     { ico: "🪨", cls: "mcb-stone",     short: "Камень",   hp: 3 },
+  coal:      { ico: "⬛", cls: "mcb-coal",      short: "Уголь",    hp: 3 },
+  iron:      { ico: "⛓️", cls: "mcb-iron",      short: "Железо",   hp: 4 },
+  gold:      { ico: "🟨", cls: "mcb-gold",      short: "Золото",   hp: 4 },
+  diamond:   { ico: "💎", cls: "mcb-diamond",   short: "Алмаз",    hp: 5 },
+  obsidian:  { ico: "🟪", cls: "mcb-obsidian",  short: "Обсидиан", hp: 7 },
+  upgrade:   { ico: "⬆️", cls: "mcb-upgrade",   short: "Апгрейд",  hp: 2 },
+  workbench: { ico: "🛠️", cls: "mcb-workbench", short: "Верстак",  hp: 2 }
 };
+
+const _mcAudioCache = {};
+function playMCSfx(kind) {
+  if (!state.soundOn) return;
+  const files = {
+    upgrade: "/static/sfx/mc_upgrade.mp3",
+    repair:  "/static/sfx/mc_repair.mp3",
+    broken:  "/static/sfx/mc_break.mp3"
+  };
+  const url = files[kind];
+  if (url) {
+    try {
+      if (!_mcAudioCache[kind]) _mcAudioCache[kind] = new Audio(url);
+      const a = _mcAudioCache[kind].cloneNode();
+      a.volume = 0.72;
+      a.play().catch(() => playSFX(kind === "broken" ? "boom" : "bigwin"));
+      return;
+    } catch {}
+  }
+  playSFX(kind === "hit" ? "tick" : (kind === "ore" ? "win" : "tap"));
+}
 
 let mcBusy = false;
 let mcTurbo = false;
@@ -2192,21 +2480,28 @@ function renderMinecraftV6(box, histHtml) {
           <span class="mc-loot-val" id="mcLootVal">$0.00</span>
         </div>
         <div class="mc-dur-wrap">
-          <div class="mc-dur-lbl"><span>Прочность кирки</span><span id="mcDurTxt">6 / 6</span></div>
+          <div class="mc-dur-lbl"><span>Прочность кирки</span><span id="mcDurTxt">14 / 14</span></div>
           <div class="mc-dur-bar"><div class="mc-dur-fill" id="mcDurFill" style="width:100%;"></div></div>
         </div>
       </div>
 
       <div class="mc-arena" id="mcArena">
         <div class="mc-pickaxe-actor" id="mcPickaxe">⛏️</div>
-        <div class="mc-active-block mcb-stone" id="mcCurBlock">
-          <span class="mc-blk-ico" id="mcCurIco">🪨</span>
-          <span class="mc-blk-name" id="mcCurName">Готов к добыче</span>
+        <div class="mc-block-wrap">
+          <div class="mc-active-block mcb-stone" id="mcCurBlock">
+            <div class="mc-cracks" id="mcCracks"></div>
+            <span class="mc-blk-ico" id="mcCurIco">🪨</span>
+            <span class="mc-blk-name" id="mcCurName">Готов к добыче</span>
+          </div>
+          <div class="mc-bhp-wrap">
+            <div class="mc-bhp-bar"><div class="mc-bhp-fill" id="mcBhpFill" style="width:100%;"></div></div>
+            <span class="mc-bhp-txt" id="mcBhpTxt">HP блока: —</span>
+          </div>
         </div>
       </div>
 
       <div class="mc-trail" id="mcTrail">
-        <span style="font-size:11px;color:var(--muted);">⬆️ Апгрейд улучшает кирку • 🛠️ Верстак чинит до 100%</span>
+        <span style="font-size:11px;color:var(--muted);">⬆️ Апгрейд улучшает кирку • 🛠️ Верстак чинит до 100% • У каждого блока своя прочность</span>
       </div>
     </div>
 
@@ -2229,25 +2524,25 @@ function setMCTurboV6(on) {
 
 function simMinecraftDemoV6(bet) {
   const pool = [
-    ["dirt","Земля",24,0.03,1], ["stone","Камень",22,0.05,1], ["coal","Уголь",16,0.07,1],
-    ["iron","Железная руда",11,0.12,1], ["gold","Золотая руда",6,0.25,1], ["diamond","Алмаз",3,0.58,1],
-    ["obsidian","Обсидиан",8,0.10,2], ["upgrade","Блок апгрейда",6,0,0], ["workbench","Верстак",4,0,0]
+    ["dirt","Земля",24,0.014,1,2], ["stone","Камень",22,0.024,2,3], ["coal","Уголь",16,0.033,2,3],
+    ["iron","Железная руда",11,0.057,2,4], ["gold","Золотая руда",6,0.119,2,4], ["diamond","Алмаз",3,0.277,3,5],
+    ["obsidian","Обсидиан",8,0.048,4,7], ["upgrade","Блок апгрейда",6,0,0,2], ["workbench","Верстак",4,0,0,2]
   ];
   let tier = 0, dur = MC_TIERS_UI[0].maxDur, maxTier = 0, repairs = 0, totalMult = 0;
   const events = [];
-  for (let step = 1; step <= 60 && dur > 0; step++) {
+  for (let step = 1; step <= 80 && dur > 0; step++) {
     let r = Math.floor(Math.random() * 100), acc = 0, blk = pool[0];
     for (const p of pool) { acc += p[2]; if (r < acc) { blk = p; break; } }
     let ev = "mine", payMult = 0;
     if (blk[0] === "upgrade") {
       if (tier < MC_TIERS_UI.length - 1) {
-        tier++; maxTier = Math.max(maxTier, tier);
-        dur = Math.min(MC_TIERS_UI[tier].maxDur, dur + 2);
+        tier++; if (tier > maxTier) maxTier = tier;
+        dur = Math.min(MC_TIERS_UI[tier].maxDur, dur + 4);
         ev = "upgrade";
       } else {
-        payMult = +(0.45 * MC_TIERS_UI[tier].mult).toFixed(2);
+        payMult = +(0.215 * MC_TIERS_UI[tier].mult).toFixed(2);
         totalMult = +(totalMult + payMult).toFixed(2);
-        dur--;
+        dur = Math.max(0, dur - 2);
       }
     } else if (blk[0] === "workbench") {
       dur = MC_TIERS_UI[tier].maxDur; repairs++; ev = "repair";
@@ -2257,149 +2552,278 @@ function simMinecraftDemoV6(bet) {
       dur = Math.max(0, dur - blk[4]);
     }
     if (dur === 0) ev = "broken";
-    const tObj = MC_TIERS_UI[tier];
+    const curT = MC_TIERS_UI[tier];
     events.push({
-      step, block_id: blk[0], block_name: blk[1], event: ev,
-      tier, tier_id: tObj.id, tier_name: tObj.name, tier_mult: tObj.mult,
-      durability: dur, max_dur: tObj.maxDur,
+      step, block_id: blk[0], block_name: blk[1], block_hp: blk[5], event: ev,
+      tier, tier_id: curT.id, tier_name: curT.name, tier_mult: curT.mult,
+      durability: dur, max_dur: curT.maxDur,
       payout_mult: payMult, payout: +(bet * payMult).toFixed(2),
       total_win: capDemoWin(+(bet * totalMult).toFixed(2))
     });
   }
   const win = capDemoWin(+(bet * totalMult).toFixed(2));
-  return { bet, events, blocks_broken: events.length, max_tier: MC_TIERS_UI[maxTier].name, repairs, multiplier: totalMult, win };
+  return { events, multiplier: totalMult, win, max_tier_name: MC_TIERS_UI[maxTier].name, repairs };
 }
 
 async function playMinecraftV6() {
   if (mcBusy) return;
   const bet = v6SafeBet();
   if (!bet) return;
-
-  let data;
-  if (state.isDemo) {
-    if (bet > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
-    mcBusy = true; setBtnDisabled("playBtn", true);
-    deductBetNow(bet);
-    data = simMinecraftDemoV6(bet);
-    data.balance = +(getBal() + data.win).toFixed(2);
-  } else {
-    mcBusy = true; setBtnDisabled("playBtn", true);
-    try {
+  mcBusy = true; setBtnDisabled("playBtn", true);
+  try {
+    let data;
+    if (state.isDemo) {
+      if (bet > getBal()) { showToast("Недостаточно демо-средств", "error"); return; }
+      deductBetNow(bet);
+      data = simMinecraftDemoV6(bet);
+      if (data.win > 0) applyBalance(getBal() + data.win);
+      data.balance = getBal();
+    } else {
       data = await apiFetch("/api/play/minecraft", { method: "POST", body: JSON.stringify({ bet }) });
-    } catch (e) {
-      showToast(e.message, "error");
-      setBtnDisabled("playBtn", false); mcBusy = false;
-      return;
     }
+
+    const pickEl = document.getElementById("mcPickaxe");
+    const blkEl = document.getElementById("mcCurBlock");
+    const icoEl = document.getElementById("mcCurIco");
+    const nameEl = document.getElementById("mcCurName");
+    const badgeEl = document.getElementById("mcPickBadge");
+    const lootEl = document.getElementById("mcLootVal");
+    const durTxt = document.getElementById("mcDurTxt");
+    const durFill = document.getElementById("mcDurFill");
+    const trailEl = document.getElementById("mcTrail");
+    const cracksEl = document.getElementById("mcCracks");
+    const bhpFill = document.getElementById("mcBhpFill");
+    const bhpTxt = document.getElementById("mcBhpTxt");
+
+    if (trailEl) trailEl.innerHTML = "";
+    const hitDelay = mcTurbo ? 58 : 175;
+
+    for (const ev of (data.events || [])) {
+      if (state.currentGame !== "minecraft") break;
+      const bUI = MC_BLOCKS_UI[ev.block_id] || MC_BLOCKS_UI.stone;
+      const tUI = MC_TIERS_UI[ev.tier] || MC_TIERS_UI[0];
+      const totalHP = ev.block_hp || bUI.hp || 3;
+
+      if (blkEl) {
+        blkEl.className = `mc-active-block ${bUI.cls}`;
+        blkEl.classList.remove("mc-shatter");
+      }
+      if (icoEl) icoEl.textContent = bUI.ico;
+      if (nameEl) nameEl.textContent = ev.block_name;
+      if (cracksEl) cracksEl.style.opacity = "0";
+      if (bhpFill) bhpFill.style.width = "100%";
+      if (bhpTxt) bhpTxt.textContent = `HP блока: ${totalHP} / ${totalHP}`;
+
+      // Swing pickaxe totalHP times with progressive cracks!
+      for (let h = 1; h <= totalHP; h++) {
+        if (state.currentGame !== "minecraft") break;
+        if (pickEl) {
+          pickEl.classList.remove("swing");
+          void pickEl.offsetWidth;
+          pickEl.classList.add("swing");
+        }
+        if (blkEl) {
+          blkEl.classList.remove("hit-shake");
+          void blkEl.offsetWidth;
+          blkEl.classList.add("hit-shake");
+        }
+        const rem = totalHP - h;
+        const crackPct = Math.min(0.9, (h / totalHP) * 0.92);
+        if (cracksEl) cracksEl.style.opacity = crackPct.toFixed(2);
+        if (bhpFill) bhpFill.style.width = `${Math.max(0, (rem / totalHP) * 100)}%`;
+        if (bhpTxt) bhpTxt.textContent = `HP блока: ${rem} / ${totalHP}`;
+        if (h < totalHP) {
+          playMCSfx("hit");
+          await v6Sleep(hitDelay);
+        }
+      }
+
+      // Block broken!
+      if (blkEl) blkEl.classList.add("mc-shatter");
+      if (ev.event === "upgrade") {
+        playMCSfx("upgrade"); haptic("win");
+        spawnFloatTag("mcStage", `⬆️ ${ev.tier_name} (${ev.tier_mult}×)!`);
+      } else if (ev.event === "repair") {
+        playMCSfx("repair"); haptic("win");
+        spawnFloatTag("mcStage", `🛠️ Починка 100%!`);
+      } else if (ev.event === "broken") {
+        playMCSfx("broken"); haptic("lose");
+        spawnFloatTag("mcStage", "💥 Кирка сломалась!");
+      } else if (ev.block_id === "diamond" || ev.block_id === "gold") {
+        playMCSfx("ore"); haptic("tap");
+        spawnFloatTag("mcStage", `${bUI.ico} +$${ev.payout.toFixed(2)}`);
+      } else {
+        playMCSfx("hit");
+      }
+
+      if (badgeEl) {
+        badgeEl.textContent = `${tUI.icon} ${ev.tier_name} • ${ev.tier_mult}×`;
+        badgeEl.style.borderColor = tUI.color;
+        badgeEl.style.color = tUI.color;
+      }
+      if (lootEl) lootEl.textContent = `$${Number(ev.total_win || 0).toFixed(2)}`;
+      if (durTxt) durTxt.textContent = `${ev.durability} / ${ev.max_dur}`;
+      if (durFill) {
+        const pct = Math.max(0, Math.min(100, (ev.durability / Math.max(1, ev.max_dur)) * 100));
+        durFill.style.width = `${pct}%`;
+        durFill.style.background = pct > 50 ? "var(--green)" : (pct > 25 ? "var(--gold)" : "var(--red)");
+      }
+      if (trailEl) {
+        const chip = document.createElement("span");
+        chip.className = "mc-trail-chip";
+        chip.textContent = ev.payout > 0 ? `${bUI.ico}+$${ev.payout.toFixed(2)}` : `${bUI.ico}`;
+        trailEl.appendChild(chip);
+        trailEl.scrollLeft = trailEl.scrollWidth;
+      }
+      await v6Sleep(mcTurbo ? 85 : 220);
+    }
+
+    if (!state.isDemo) applyBalance(data.balance);
+    showOutcome("gameResult", bet, data.win, `${data.multiplier}× • ${data.max_tier_name}${state.isDemo ? " (ДЕМО)" : ""}`, "minecraft");
+    pushGameHistory("minecraft", `${data.multiplier}×`, data.win >= bet ? "win" : "lose");
+  } catch (e) {
+    showToast(e.message, "error");
+  } finally {
+    setBtnDisabled("playBtn", false); mcBusy = false;
   }
-
-  const badge = document.getElementById("mcPickBadge");
-  const lootEl = document.getElementById("mcLootVal");
-  const durTxt = document.getElementById("mcDurTxt");
-  const durFill = document.getElementById("mcDurFill");
-  const pickEl = document.getElementById("mcPickaxe");
-  const blkEl = document.getElementById("mcCurBlock");
-  const icoEl = document.getElementById("mcCurIco");
-  const nameEl = document.getElementById("mcCurName");
-  const trailEl = document.getElementById("mcTrail");
-
-  if (trailEl) trailEl.innerHTML = "";
-  if (lootEl) lootEl.textContent = "$0.00";
-  if (badge) { badge.textContent = "🪵 Деревянная • 1.0×"; badge.style.borderColor = "#b45309"; badge.style.color = "#fbbf24"; }
-  if (durTxt) durTxt.textContent = "6 / 6";
-  if (durFill) { durFill.style.width = "100%"; durFill.style.background = "#00e701"; }
-
-  const stepMs = mcTurbo ? 70 : 210;
-  for (let i = 0; i < (data.events || []).length; i++) {
-    const ev = data.events[i];
-    const bMeta = MC_BLOCKS_UI[ev.block_id] || MC_BLOCKS_UI.stone;
-    const tMeta = MC_TIERS_UI[ev.tier] || MC_TIERS_UI[0];
-
-    if (pickEl && typeof pickEl.animate === "function") {
-      pickEl.animate([
-        { transform: "rotate(0deg) scale(1)" },
-        { transform: "rotate(-42deg) scale(1.12)" },
-        { transform: "rotate(12deg) scale(0.96)" },
-        { transform: "rotate(0deg) scale(1)" }
-      ], { duration: Math.min(180, stepMs), easing: "ease-out" });
-    }
-    if (blkEl && icoEl && nameEl) {
-      blkEl.className = `mc-active-block ${bMeta.cls}`;
-      icoEl.textContent = bMeta.ico;
-      nameEl.textContent = ev.event === "upgrade"
-        ? `АПГРЕЙД → ${ev.tier_name.toUpperCase()}!`
-        : (ev.event === "repair" ? "ВЕРСТАК • ПОЧИНКА 100%!" : `${ev.block_name} (+$${ev.payout.toFixed(2)})`);
-    }
-    if (badge) {
-      badge.textContent = `${tMeta.icon} ${ev.tier_name} • ${ev.tier_mult}×`;
-      badge.style.borderColor = tMeta.color;
-      badge.style.color = tMeta.color;
-    }
-    if (lootEl) lootEl.textContent = `$${ev.total_win.toFixed(2)}`;
-    const pct = Math.max(0, Math.round((ev.durability / ev.max_dur) * 100));
-    if (durTxt) durTxt.textContent = `${ev.durability} / ${ev.max_dur}`;
-    if (durFill) {
-      durFill.style.width = `${pct}%`;
-      durFill.style.background = pct > 50 ? "#00e701" : (pct > 25 ? "#f59e0b" : "#f43f5e");
-    }
-
-    if (ev.event === "upgrade") {
-      playSFX("win"); haptic("medium");
-      spawnFloatTag("mcStage", `⬆️ ${ev.tier_name} (${ev.tier_mult}×)!`);
-    } else if (ev.event === "repair") {
-      playSFX("win"); haptic("light");
-      spawnFloatTag("mcStage", `🛠️ Починка ${ev.max_dur}/${ev.max_dur}!`);
-    } else if (ev.event === "broken") {
-      playSFX("lose"); haptic("medium");
-      if (blkEl) blkEl.classList.add("broken-flash");
-      spawnFloatTag("mcStage", `💥 Кирка сломалась!`);
-    } else if (ev.payout > 0 && !mcTurbo) {
-      playSFX("tick");
-    }
-
-    if (trailEl) {
-      const chip = document.createElement("span");
-      chip.className = `mc-chip ${ev.event}`;
-      chip.textContent = ev.event === "upgrade" ? `⬆️${tMeta.icon}` : (ev.event === "repair" ? "🛠️100%" : `${bMeta.ico}+$${ev.payout.toFixed(2)}`);
-      trailEl.appendChild(chip);
-      trailEl.scrollLeft = trailEl.scrollWidth;
-    }
-
-    await v6Sleep(stepMs);
-  }
-
-  applyBalance(data.balance);
-  if (data.multiplier >= 5) showSlotBigWin("mcStage", `${data.max_tier.toUpperCase()} КИРКА!`, data.win);
-  showOutcome("gameResult", bet, data.win, `${data.blocks_broken} бл. • ${data.max_tier} • ${data.multiplier}×`, "minecraft");
-  pushGameHistory("minecraft", `${data.multiplier}×`, data.win >= bet ? "win" : "lose");
-  setBtnDisabled("playBtn", false);
-  mcBusy = false;
 }
 
-// ==================== 12. PvP ARENA (PLAY AGAINST OTHER PLAYERS) ====================
+// ==================== 12. PvP ARENA (ЛОББИ ОЖИДАНИЯ, АНИМАЦИЯ ДУЭЛИ, ОТМЕНА И РЕВАНШ) ====================
+
+let pvpActiveRoom = null; // { id, game_type, bet, state: 'waiting'|'animating'|'finished', opponent, i_won, payout, detail }
 
 function renderPvPArenaV6(box, histHtml) {
-  window._pvpType = "coinflip";
+  window._pvpType = window._pvpType || "coinflip";
   box.innerHTML = `
-    <div class="choice-group">
-      <button class="choice-btn selected" id="pvpT-coinflip" onclick="setPvPType('coinflip')">🪙 Монетка</button>
-      <button class="choice-btn" id="pvpT-dice" onclick="setPvPType('dice')">🎲 Кубики</button>
-      <button class="choice-btn" id="pvpT-rps" onclick="setPvPType('rps')">✂️ КНБ</button>
+    <div id="pvpDuelWrap" style="display:none;"></div>
+    <div id="pvpLobbyWrap">
+      <div class="choice-group">
+        <button class="choice-btn ${window._pvpType==='coinflip'?'selected':''}" id="pvpT-coinflip" onclick="setPvPType('coinflip')">🪙 Монетка</button>
+        <button class="choice-btn ${window._pvpType==='dice'?'selected':''}" id="pvpT-dice" onclick="setPvPType('dice')">🎲 Кубики</button>
+        <button class="choice-btn ${window._pvpType==='rps'?'selected':''}" id="pvpT-rps" onclick="setPvPType('rps')">✂️ КНБ</button>
+      </div>
+      ${betControlsHTML("⚔️ СОЗДАТЬ PvP КОМНАТУ (1.90×)", "createPvPRoomV6()")}
+      <div class="section-title"><span>ОТКРЫТЫЕ КОМНАТЫ ИГРОКОВ</span><button class="chip-btn" onclick="loadPvPRoomsV6()">↻</button></div>
+      <div id="pvpOpenList"><div style="color:var(--muted);font-size:12px;">Загрузка комнат...</div></div>
+      <div class="section-title"><span>ПОСЛЕДНИЕ ДУЭЛИ</span></div>
+      <div id="pvpRecentList"></div>
     </div>
-    ${betControlsHTML("СОЗДАТЬ PvP КОМНАТУ (1.90×)", "createPvPRoomV6()")}
-    <div class="section-title"><span>ОТКРЫТЫЕ КОМНАТЫ ИГРОКОВ</span><button class="chip-btn" onclick="loadPvPRoomsV6()">↻</button></div>
-    <div id="pvpOpenList"><div style="color:var(--muted);font-size:12px;">Загрузка комнат...</div></div>
-    <div class="section-title"><span>ПОСЛЕДНИЕ ДУЭЛИ</span></div>
-    <div id="pvpRecentList"></div>
     <div id="gameResult" class="result-banner"></div>
   `;
+  if (pvpActiveRoom) renderPvPDuelStageV6();
   loadPvPRoomsV6();
-  v6PollTimer = setInterval(loadPvPRoomsV6, 3000);
+  v6PollTimer = setInterval(loadPvPRoomsV6, 1500);
 }
 
 function setPvPType(t) {
   window._pvpType = t;
   ["coinflip","dice","rps"].forEach(x => { const b = document.getElementById(`pvpT-${x}`); if (b) b.classList.toggle("selected", x === t); });
+}
+
+function renderPvPDuelStageV6() {
+  const wrap = document.getElementById("pvpDuelWrap");
+  const lobby = document.getElementById("pvpLobbyWrap");
+  if (!wrap || !lobby) return;
+  if (!pvpActiveRoom) {
+    wrap.style.display = "none";
+    lobby.style.display = "block";
+    return;
+  }
+  lobby.style.display = "none";
+  wrap.style.display = "block";
+  const r = pvpActiveRoom;
+  const gNames = { coinflip: "🪙 Монетка", dice: "🎲 Кубики", rps: "✂️ КНБ" };
+  const myName = escHtml(state.username || "Вы");
+  const oppName = r.opponent ? escHtml(r.opponent) : "Поиск соперника...";
+  const potWin = +(r.bet * 1.9).toFixed(2);
+
+  let centerHtml = "";
+  let btnsHtml = "";
+  if (r.state === "waiting") {
+    centerHtml = `
+      <div class="pvp-radar-wrap">
+        <div class="pvp-radar-ring"></div>
+        <div class="pvp-radar-ico">${r.game_type === "dice" ? "🎲" : (r.game_type === "rps" ? "✊" : "🪙")}</div>
+      </div>
+      <div class="pvp-wait-txt">Ожидаем второго игрока в комнате #${r.id}...</div>
+    `;
+    btnsHtml = `
+      <button class="action-btn danger" onclick="cancelPvPRoomV6(${r.id})">✕ ОТМЕНИТЬ И ВЕРНУТЬ $${r.bet.toFixed(2)}</button>
+    `;
+  } else if (r.state === "animating") {
+    const animIco = r.game_type === "dice" ? `<div class="pvp-anim-dice">🎲 <span>VS</span> 🎲</div>`
+      : (r.game_type === "rps" ? `<div class="pvp-anim-rps">✊ <span>VS</span> ✊</div>`
+      : `<div class="pvp-anim-coin">🪙</div>`);
+    centerHtml = `${animIco}<div class="pvp-wait-txt" style="color:var(--gold);">Идёт дуэль с ${oppName}...</div>`;
+    btnsHtml = `<button class="action-btn" disabled>⚔️ Определяем победителя...</button>`;
+  } else {
+    centerHtml = `
+      <div class="pvp-res-badge ${r.i_won ? 'win' : 'lose'}">
+        ${r.i_won ? `🏆 ПОБЕДА! +$${Number(r.payout || potWin).toFixed(2)}` : `😔 ПОРАЖЕНИЕ (-$${r.bet.toFixed(2)})`}
+      </div>
+      <div class="pvp-res-detail">${escHtml(r.detail || "")}</div>
+    `;
+    btnsHtml = `
+      <div class="btn-row">
+        <button class="action-btn success" onclick="rematchPvPV6()">⚔️ РЕВАНШ ($${r.bet.toFixed(2)})</button>
+        <button class="action-btn" onclick="leavePvPStageV6()">← В ЛОББИ</button>
+      </div>
+    `;
+  }
+
+  wrap.innerHTML = `
+    <div class="pvp-duel-stage">
+      <div class="pvp-duel-top">
+        <span>${gNames[r.game_type] || r.game_type} • Комната #${r.id}</span>
+        <span style="color:var(--gold);font-family:var(--font-mono);">Банк $${potWin.toFixed(2)}</span>
+      </div>
+      <div class="pvp-versus-row">
+        <div class="pvp-fighter me"><div class="pvp-avatar">😎</div><div class="pvp-fname">${myName}</div></div>
+        <div class="pvp-vs-pill">VS</div>
+        <div class="pvp-fighter ${r.opponent ? 'ready' : 'searching'}"><div class="pvp-avatar">${r.opponent ? "🔥" : "⏳"}</div><div class="pvp-fname">${oppName}</div></div>
+      </div>
+      <div class="pvp-stage-center">${centerHtml}</div>
+      <div class="pvp-stage-actions">${btnsHtml}</div>
+    </div>
+  `;
+}
+
+async function playPvPDuelAnimationV6(roomObj) {
+  pvpActiveRoom = { ...roomObj, state: "animating" };
+  renderPvPDuelStageV6();
+  playSFX("tick"); haptic("tap");
+  await v6Sleep(500);
+  playSFX("tick");
+  await v6Sleep(650);
+  pvpActiveRoom.state = "finished";
+  renderPvPDuelStageV6();
+  playSFX(pvpActiveRoom.i_won ? "bigwin" : "lose");
+  haptic(pvpActiveRoom.i_won ? "win" : "lose");
+  if (typeof fetchMe === "function") fetchMe().catch(() => {});
+}
+
+function leavePvPStageV6() {
+  pvpActiveRoom = null;
+  renderPvPDuelStageV6();
+  loadPvPRoomsV6();
+}
+
+async function rematchPvPV6() {
+  if (!pvpActiveRoom) return;
+  const gt = pvpActiveRoom.game_type;
+  const bet = pvpActiveRoom.bet;
+  window._pvpType = gt;
+  pvpActiveRoom = null;
+  try {
+    const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: gt, bet }) });
+    applyBalance(d.balance);
+    pvpActiveRoom = { id: d.room_id, game_type: gt, bet, state: "waiting", opponent: null };
+    renderPvPDuelStageV6();
+    showToast(`⚔️ Реванш! Комната #${d.room_id} создана`, "success");
+  } catch (e) {
+    renderPvPDuelStageV6();
+    showToast(e.message, "error");
+  }
 }
 
 async function loadPvPRoomsV6() {
@@ -2409,6 +2833,30 @@ async function loadPvPRoomsV6() {
     const d = await apiFetch("/api/pvp/list");
     if (state.currentGame !== "pvp") return;
     const myId = state.user ? state.user.user_id : 0;
+
+    // If waiting in our own room, check if opponent joined & room finished!
+    if (pvpActiveRoom && pvpActiveRoom.state === "waiting") {
+      const done = (d.recent || []).find(r => r.id === pvpActiveRoom.id && r.status === "finished");
+      if (done) {
+        const opp = done.creator_id === myId ? done.opponent_name : done.creator_name;
+        const iWon = done.winner_id === myId;
+        playPvPDuelAnimationV6({
+          id: done.id, game_type: done.game_type, bet: done.bet,
+          opponent: opp || "Соперник", i_won: iWon,
+          payout: iWon ? +(done.bet * 1.9).toFixed(2) : 0,
+          detail: done.result_detail
+        });
+        return;
+      }
+    } else if (!pvpActiveRoom && myId) {
+      // Auto-restore if user already has an open waiting room
+      const myOpen = (d.open || []).find(r => r.creator_id === myId);
+      if (myOpen) {
+        pvpActiveRoom = { id: myOpen.id, game_type: myOpen.game_type, bet: myOpen.bet, state: "waiting", opponent: null };
+        renderPvPDuelStageV6();
+      }
+    }
+
     const openEl = document.getElementById("pvpOpenList");
     const recEl = document.getElementById("pvpRecentList");
     const names = { coinflip: "🪙 Монетка", dice: "🎲 Кубики", rps: "✂️ КНБ" };
@@ -2417,7 +2865,7 @@ async function loadPvPRoomsV6() {
         const isMine = r.creator_id === myId;
         const btn = isMine
           ? `<button class="mini-btn no" onclick="cancelPvPRoomV6(${r.id})">Отмена</button>`
-          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id})">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
+          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id}, '${r.game_type}', ${r.bet}, '${escHtml(r.creator_name).replace(/'/g, "")}')">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
         return `<div class="pvp-room-card">
           <div><b>${names[r.game_type] || r.game_type}</b> • <span style="color:var(--volt);font-family:var(--font-mono);">$${r.bet.toFixed(2)}</span><div style="font-size:11px;color:var(--muted);">Создал: ${escHtml(r.creator_name)}</div></div>
           ${btn}
@@ -2439,22 +2887,27 @@ async function createPvPRoomV6() {
   if (state.isDemo) { showToast("PvP-дуэли работают на реальный баланс (выключите ДЕМО)", "warn"); return; }
   const bet = v6SafeBet();
   if (!bet) return;
+  const gt = window._pvpType || "coinflip";
   try {
-    const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: window._pvpType || "coinflip", bet }) });
+    const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: gt, bet }) });
     applyBalance(d.balance);
-    showToast(`Комната #${d.room_id} создана! Ждём соперника`, "success");
-    loadPvPRoomsV6();
+    pvpActiveRoom = { id: d.room_id, game_type: gt, bet, state: "waiting", opponent: null };
+    renderPvPDuelStageV6();
+    playSFX("tap");
+    showToast(`Комната #${d.room_id} создана — ждём соперника!`, "success");
   } catch (e) { showToast(e.message, "error"); }
 }
 
-async function joinPvPRoomV6(roomId) {
+async function joinPvPRoomV6(roomId, gameType, bet, creatorName) {
   if (state.isDemo) { showToast("Выключите ДЕМО для игры против людей", "warn"); return; }
   try {
     const d = await apiFetch("/api/pvp/join", { method: "POST", body: JSON.stringify({ room_id: roomId }) });
     applyBalance(d.balance);
-    playSFX(d.i_won ? "win" : "lose");
-    showBanner("gameResult", d.i_won ? "win" : "lose", (d.i_won ? `🏆 ПОБЕДА +$${d.payout.toFixed(2)}! ` : "😔 Проигрыш. ") + d.result_detail);
-    loadPvPRoomsV6();
+    await playPvPDuelAnimationV6({
+      id: roomId, game_type: gameType || "coinflip", bet: Number(bet) || 1,
+      opponent: creatorName || "Соперник", i_won: !!d.i_won,
+      payout: d.payout || 0, detail: d.result_detail
+    });
   } catch (e) { showToast(e.message, "error"); }
 }
 
@@ -2462,6 +2915,8 @@ async function cancelPvPRoomV6(roomId) {
   try {
     const d = await apiFetch("/api/pvp/cancel", { method: "POST", body: JSON.stringify({ room_id: roomId }) });
     applyBalance(d.balance);
+    pvpActiveRoom = null;
+    renderPvPDuelStageV6();
     showToast("Комната отменена, ставка возвращена", "info");
     loadPvPRoomsV6();
   } catch (e) { showToast(e.message, "error"); }

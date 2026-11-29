@@ -512,12 +512,12 @@ type mcPickaxeTier struct {
 }
 
 var mcPickaxeTiers = []mcPickaxeTier{
-	{ID: "wood", Name: "Деревянная", Mult: 1.0, MaxDur: 6},
-	{ID: "stone", Name: "Каменная", Mult: 1.6, MaxDur: 7},
-	{ID: "iron", Name: "Железная", Mult: 2.6, MaxDur: 8},
-	{ID: "gold", Name: "Золотая", Mult: 4.2, MaxDur: 8},
-	{ID: "diamond", Name: "Алмазная", Mult: 7.5, MaxDur: 9},
-	{ID: "netherite", Name: "Незеритовая", Mult: 15.0, MaxDur: 10},
+	{ID: "wood", Name: "Деревянная", Mult: 1.0, MaxDur: 14},
+	{ID: "stone", Name: "Каменная", Mult: 1.6, MaxDur: 18},
+	{ID: "iron", Name: "Железная", Mult: 2.6, MaxDur: 22},
+	{ID: "gold", Name: "Золотая", Mult: 4.2, MaxDur: 24},
+	{ID: "diamond", Name: "Алмазная", Mult: 7.5, MaxDur: 28},
+	{ID: "netherite", Name: "Незеритовая", Mult: 15.0, MaxDur: 34},
 }
 
 type mcBlockDef struct {
@@ -526,18 +526,19 @@ type mcBlockDef struct {
 	Weight  int
 	BasePay float64
 	DurCost int
+	HP      int
 }
 
 var mcBlockPool = []mcBlockDef{
-	{ID: "dirt", Name: "Земля", Weight: 24, BasePay: 0.03, DurCost: 1},
-	{ID: "stone", Name: "Камень", Weight: 22, BasePay: 0.05, DurCost: 1},
-	{ID: "coal", Name: "Уголь", Weight: 16, BasePay: 0.07, DurCost: 1},
-	{ID: "iron", Name: "Железная руда", Weight: 11, BasePay: 0.12, DurCost: 1},
-	{ID: "gold", Name: "Золотая руда", Weight: 6, BasePay: 0.25, DurCost: 1},
-	{ID: "diamond", Name: "Алмаз", Weight: 3, BasePay: 0.58, DurCost: 1},
-	{ID: "obsidian", Name: "Обсидиан", Weight: 8, BasePay: 0.10, DurCost: 2},
-	{ID: "upgrade", Name: "Блок апгрейда", Weight: 6, BasePay: 0.00, DurCost: 0},
-	{ID: "workbench", Name: "Верстак", Weight: 4, BasePay: 0.00, DurCost: 0},
+	{ID: "dirt", Name: "Земля", Weight: 24, BasePay: 0.014, DurCost: 1, HP: 2},
+	{ID: "stone", Name: "Камень", Weight: 22, BasePay: 0.024, DurCost: 2, HP: 3},
+	{ID: "coal", Name: "Уголь", Weight: 16, BasePay: 0.033, DurCost: 2, HP: 3},
+	{ID: "iron", Name: "Железная руда", Weight: 11, BasePay: 0.057, DurCost: 2, HP: 4},
+	{ID: "gold", Name: "Золотая руда", Weight: 6, BasePay: 0.119, DurCost: 2, HP: 4},
+	{ID: "diamond", Name: "Алмаз", Weight: 3, BasePay: 0.277, DurCost: 3, HP: 5},
+	{ID: "obsidian", Name: "Обсидиан", Weight: 8, BasePay: 0.048, DurCost: 4, HP: 7},
+	{ID: "upgrade", Name: "Блок апгрейда", Weight: 6, BasePay: 0.00, DurCost: 0, HP: 2},
+	{ID: "workbench", Name: "Верстак", Weight: 4, BasePay: 0.00, DurCost: 0, HP: 2},
 }
 
 func drawMCBlock() mcBlockDef {
@@ -556,6 +557,7 @@ type mcHitEvent struct {
 	Step       int     `json:"step"`
 	BlockID    string  `json:"block_id"`
 	BlockName  string  `json:"block_name"`
+	BlockHP    int     `json:"block_hp"`
 	Event      string  `json:"event"` // "mine", "upgrade", "repair", "broken"
 	Tier       int     `json:"tier"`
 	TierID     string  `json:"tier_id"`
@@ -593,7 +595,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 	totalMult := 0.0
 	events := make([]mcHitEvent, 0, 12)
 
-	for step := 1; step <= 60 && dur > 0; step++ {
+	for step := 1; step <= 80 && dur > 0; step++ {
 		blk := drawMCBlock()
 		evType := "mine"
 		payMult := 0.0
@@ -605,16 +607,17 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 				if tier > maxTier {
 					maxTier = tier
 				}
-				dur += 2
+				dur += 4
 				if dur > mcPickaxeTiers[tier].MaxDur {
 					dur = mcPickaxeTiers[tier].MaxDur
 				}
 				evType = "upgrade"
 			} else {
 				// Уже Незеритовая кирка — бонусная добыча
-				payMult = round2(0.45 * mcPickaxeTiers[tier].Mult)
+				payMult = round2(0.215 * mcPickaxeTiers[tier].Mult)
 				totalMult = round2(totalMult + payMult)
-				dur--
+				dur -= 2
+				if dur < 0 { dur = 0 }
 			}
 		case "workbench":
 			dur = mcPickaxeTiers[tier].MaxDur
@@ -641,6 +644,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 			Step:       step,
 			BlockID:    blk.ID,
 			BlockName:  blk.Name,
+			BlockHP:    blk.HP,
 			Event:      evType,
 			Tier:       tier,
 			TierID:     curTier.ID,

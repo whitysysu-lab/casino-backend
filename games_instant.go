@@ -676,27 +676,21 @@ func (s *Server) handlePlayKeno(w http.ResponseWriter, r *http.Request) {
 
 type caseItem struct {
 	Label  string  `json:"label"`
+	Name   string  `json:"name"`
 	Mult   float64 `json:"mult"`
-	Weight int     `json:"weight"`
+	Weight int     `json:"-"`
 	Rarity string  `json:"rarity"`
 	Icon   string  `json:"icon"`
 }
 
-var casePrices = map[string]int64{
-	"bronze": 100,
-	"silver": 500,
-	"gold":   2000,
-	"royal":  5000,
-}
-
 var caseItems = []caseItem{
-	{Label: "0.2x", Mult: 0.2, Weight: 400, Rarity: "common", Icon: "🪙"},
-	{Label: "0.5x", Mult: 0.5, Weight: 260, Rarity: "common", Icon: "💵"},
-	{Label: "1.0x", Mult: 1.0, Weight: 150, Rarity: "uncommon", Icon: "💰"},
-	{Label: "1.5x", Mult: 1.5, Weight: 90, Rarity: "rare", Icon: "💍"},
-	{Label: "2.5x", Mult: 2.5, Weight: 55, Rarity: "epic", Icon: "💎"},
-	{Label: "5.0x", Mult: 5.0, Weight: 35, Rarity: "legendary", Icon: "👑"},
-	{Label: "10.0x", Mult: 10.0, Weight: 10, Rarity: "mythic", Icon: "🏆"},
+	{Label: "0.2x", Name: "Кепка Street", Mult: 0.2, Weight: 400, Rarity: "common", Icon: "🧢"},
+	{Label: "0.5x", Name: "AirPods Pro", Mult: 0.5, Weight: 260, Rarity: "common", Icon: "🎧"},
+	{Label: "1.0x", Name: "Apple Watch", Mult: 1.0, Weight: 150, Rarity: "uncommon", Icon: "⌚"},
+	{Label: "1.5x", Name: "iPhone 16 Pro", Mult: 1.5, Weight: 90, Rarity: "rare", Icon: "📱"},
+	{Label: "2.5x", Name: "MacBook Pro", Mult: 2.5, Weight: 55, Rarity: "epic", Icon: "💻"},
+	{Label: "5.0x", Name: "Porsche 911", Mult: 5.0, Weight: 35, Rarity: "legendary", Icon: "🏎️"},
+	{Label: "10.0x", Name: "Супер-яхта", Mult: 10.0, Weight: 10, Rarity: "mythic", Icon: "🛥️"},
 }
 
 type casesReq struct {

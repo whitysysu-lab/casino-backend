@@ -1398,7 +1398,7 @@ func (s *Server) handleBlackjackStart(w http.ResponseWriter, r *http.Request) {
 			winCents = betCents
 			outcome = "push"
 		} else if pSc == 21 {
-			winCents = s.capWin(int64(math.Floor(float64(betCents) * 2.35)))
+			winCents = s.capWin(int64(math.Floor(float64(betCents) * 2.30)))
 			outcome = "blackjack"
 		}
 		newBal := balCents
@@ -1565,7 +1565,7 @@ func (s *Server) handleBlackjackHit(w http.ResponseWriter, r *http.Request) {
 		if dealerNatural {
 			winCents, outcome = 0, "lose"
 		} else if dSc > 21 || pSc > dSc {
-			winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.92))), "win"
+			winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90))), "win"
 		} else if pSc == dSc {
 			winCents, outcome = betCents, "push"
 		}
@@ -1697,7 +1697,7 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 	if dealerNatural && !playerNatural {
 		winCents, outcome = 0, "lose"
 	} else if dSc > 21 || pSc > dSc {
-		winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.92))), "win"
+		winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90))), "win"
 	} else if pSc == dSc {
 		winCents, outcome = betCents, "push"
 	}
@@ -1739,6 +1739,216 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+
+func (s *Server) handleBlackjackDouble(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var userBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&userBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var betCents int64
+	var deckRaw, pRaw, dRaw string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT bet_cents, deck, player_hand, dealer_hand FROM blackjack_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
+		u.UserID,
+	).Scan(&betCents, &deckRaw, &pRaw, &dRaw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusBadRequest, "Нет активной игры")
+		return
+	}
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var deck, pHand, dHand []string
+	if err := json.Unmarshal([]byte(deckRaw), &deck); err != nil || len(deck) == 0 {
+		writeError(w, http.StatusBadRequest, "Колода пуста")
+		return
+	}
+	_ = json.Unmarshal([]byte(pRaw), &pHand)
+	_ = json.Unmarshal([]byte(dRaw), &dHand)
+
+	if len(pHand) != 2 {
+		writeError(w, http.StatusBadRequest, "Удвоение доступно только на первых двух картах")
+		return
+	}
+	if userBal < betCents {
+		writeError(w, http.StatusBadRequest, "Недостаточно средств для удвоения ставки")
+		return
+	}
+	st := s.getSettings()
+	totalBet := betCents * 2
+	if st.MaxBetEnabled && totalBet > st.MaxBetCents {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Удвоенная ставка превышает лимит $%.2f", st.MaxBetUSD))
+		return
+	}
+
+	if err := tx.QueryRow(
+		ctx,
+		`UPDATE users SET balance_cents = balance_cents - $1, total_wagered_cents = total_wagered_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+		betCents, u.UserID,
+	).Scan(&userBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	pHand = append(pHand, deck[len(deck)-1])
+	deck = deck[:len(deck)-1]
+	pSc := bjScore(pHand)
+
+	var winCents int64
+	outcome := "lose"
+	if pSc > 21 {
+		outcome = "bust"
+	} else {
+		for bjScore(dHand) < 17 && len(deck) > 0 {
+			dHand = append(dHand, deck[len(deck)-1])
+			deck = deck[:len(deck)-1]
+		}
+		dSc := bjScore(dHand)
+		if dSc > 21 || pSc > dSc {
+			winCents, outcome = s.capWin(int64(math.Floor(float64(totalBet)*1.90))), "win"
+		} else if pSc == dSc {
+			winCents, outcome = totalBet, "push"
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE blackjack_games SET active = 0, bet_cents = $1 WHERE user_id = $2`, totalBet, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	newBal := userBal
+	if winCents > 0 {
+		if err := tx.QueryRow(
+			ctx,
+			`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+			winCents, u.UserID,
+		).Scan(&newBal); err != nil {
+			writeHandledError(w, err)
+			return
+		}
+	}
+	_ = logTransaction(ctx, tx, u.UserID, "blackjack_double", winCents-betCents, newBal, fmt.Sprintf("outcome=%s:bet=%d:win=%d", outcome, totalBet, winCents))
+	if err := tx.Commit(ctx); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":       "finished",
+		"outcome":      outcome,
+		"doubled":      true,
+		"bet":          toDollars(totalBet),
+		"player_hand":  pHand,
+		"dealer_hand":  dHand,
+		"player_score": pSc,
+		"dealer_score": bjScore(dHand),
+		"win":          toDollars(winCents),
+		"balance":      toDollars(newBal),
+	})
+}
+
+func (s *Server) handleBlackjackSurrender(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	var userBal int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&userBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var betCents int64
+	var pRaw, dRaw string
+	err = tx.QueryRow(
+		ctx,
+		`SELECT bet_cents, player_hand, dealer_hand FROM blackjack_games WHERE user_id = $1 AND active = 1 FOR UPDATE`,
+		u.UserID,
+	).Scan(&betCents, &pRaw, &dRaw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusBadRequest, "Нет активной игры")
+		return
+	}
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	var pHand, dHand []string
+	_ = json.Unmarshal([]byte(pRaw), &pHand)
+	_ = json.Unmarshal([]byte(dRaw), &dHand)
+	if len(pHand) != 2 {
+		writeError(w, http.StatusBadRequest, "Сдаться можно только на первых двух картах")
+		return
+	}
+
+	refundCents := int64(math.Floor(float64(betCents) * 0.50))
+	if _, err := tx.Exec(ctx, `UPDATE blackjack_games SET active = 0 WHERE user_id = $1`, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	var newBal int64
+	if err := tx.QueryRow(
+		ctx,
+		`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+		refundCents, u.UserID,
+	).Scan(&newBal); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	_ = logTransaction(ctx, tx, u.UserID, "blackjack_surrender", refundCents, newBal, fmt.Sprintf("bet=%d:refund=%d", betCents, refundCents))
+	if err := tx.Commit(ctx); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":       "finished",
+		"outcome":      "surrender",
+		"player_hand":  pHand,
+		"dealer_hand":  dHand,
+		"player_score": bjScore(pHand),
+		"dealer_score": bjScore(dHand),
+		"win":          toDollars(refundCents),
+		"balance":      toDollars(newBal),
+	})
+}
 
 // ==================== 21. CHICKEN ROAD (RTP 94%) ====================
 

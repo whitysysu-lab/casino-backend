@@ -1529,3 +1529,321 @@ nav {
 .mc-chip.upgrade { border-color: #fde047; color: #fde047; background: rgba(253,224,71,0.14); }
 .mc-chip.repair { border-color: #00e701; color: #00e701; background: rgba(0,231,1,0.14); }
 .mc-chip.broken { border-color: #f43f5e; color: #fb7185; background: rgba(244,63,94,0.18); }
+
+
+/* ==================== T CASINO v7.0 MEGA UPDATE — ANIMATIONS & LUXURY UI ==================== */
+
+/* Global smooth polish */
+.game-card, .action-btn, .choice-btn, .chip-btn {
+  transition: transform 0.14s cubic-bezier(.22,1,.36,1), box-shadow 0.2s ease, border-color 0.2s ease, filter 0.16s ease;
+}
+.action-btn:active { transform: scale(0.97); }
+.action-btn.gold-btn {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #0b0f1a; font-weight: 800;
+}
+.action-btn.danger-soft {
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.action-btn.danger {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff;
+}
+
+/* 1. SLOTS: Reel Spin Blur, Staggered Column Drop & Bonus Intro Overlay */
+.slot-spinning {
+  filter: blur(1.4px) brightness(1.12);
+  transform: scaleY(1.02);
+}
+@keyframes slotDropIn {
+  0% { transform: translateY(-22px) scale(0.86); opacity: 0.25; }
+  70% { transform: translateY(3px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.slot-drop-in {
+  animation: slotDropIn 0.26s cubic-bezier(.22,1,.36,1) both;
+}
+.slot-bonus-intro {
+  position: absolute; inset: 0; z-index: 25;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(245,158,11,0.34) 0%, rgba(11,15,26,0.92) 78%);
+  backdrop-filter: blur(5px);
+  border-radius: inherit;
+  animation: sbiFade 0.22s ease;
+}
+.sbi-card {
+  text-align: center; padding: 18px 22px; border-radius: 18px;
+  border: 1.5px solid rgba(251,191,36,0.75);
+  background: linear-gradient(145deg, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+  box-shadow: 0 0 36px rgba(245,158,11,0.45);
+  animation: sbiPop 0.35s cubic-bezier(.22,1,.36,1);
+}
+.sbi-title { font-size: 19px; font-weight: 900; color: #fde047; letter-spacing: 0.5px; }
+.sbi-sub { font-size: 12px; color: #e2e8f0; margin-top: 5px; font-weight: 600; }
+@keyframes sbiPop { 0% { transform: scale(0.65); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes sbiFade { from { opacity: 0; } to { opacity: 1; } }
+.bomb-pop { animation: sbiPop 0.28s cubic-bezier(.22,1,.36,1); }
+.sr-cell.spot-marked { box-shadow: inset 0 0 0 1.5px rgba(250,204,21,0.45); }
+.sr-cell.spot-active {
+  background: radial-gradient(circle, rgba(245,158,11,0.34), rgba(234,88,12,0.18));
+  box-shadow: inset 0 0 0 1.5px rgba(251,191,36,0.85);
+}
+.sr-spot-x {
+  position: absolute; bottom: 1px; right: 2px;
+  font-size: 9px; font-weight: 900; color: #fde047;
+  text-shadow: 0 1px 3px #000;
+}
+.sr-spot-dot {
+  position: absolute; bottom: 2px; right: 2px;
+  width: 5px; height: 5px; border-radius: 50%; background: #facc15;
+}
+
+/* 2. CRYPTO MERGE: Neon Fusion Reactor */
+.cm-reactor {
+  position: relative; overflow: hidden;
+  border-radius: 18px; padding: 14px; margin-bottom: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(56,189,248,0.16) 0%, rgba(15,23,42,0.95) 72%);
+  border: 1px solid rgba(56,189,248,0.28);
+}
+.cm-reactor-hud {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; font-weight: 800; margin-bottom: 10px;
+}
+.cm-tier-pill { color: #f8fafc; }
+.cm-chance-pill {
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(52,211,153,0.35);
+}
+.cm-core-stage {
+  position: relative; height: 132px;
+  display: flex; align-items: center; justify-content: center;
+}
+.cm-ring-outer {
+  position: absolute; width: 118px; height: 118px; border-radius: 50%;
+  border: 2px dashed rgba(56,189,248,0.38);
+  animation: cmSpin 9s linear infinite;
+}
+@keyframes cmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.cm-core-token {
+  --cm-accent: #eab308;
+  width: 96px; height: 96px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+  border: 2.5px solid var(--cm-accent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--cm-accent) 45%, transparent);
+  z-index: 2; transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.cm-core-ico { font-size: 28px; line-height: 1; }
+.cm-core-name { font-size: 11px; font-weight: 900; margin-top: 3px; letter-spacing: 0.6px; }
+.cm-core-mult { font-size: 12px; font-weight: 800; color: #fde047; font-family: var(--font-mono, monospace); }
+.cm-orb {
+  position: absolute; width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+  background: rgba(15,23,42,0.9); border: 1.5px solid rgba(148,163,184,0.35);
+  transition: transform 0.36s cubic-bezier(.55,.06,.68,.19), opacity 0.3s ease;
+}
+.cm-orb-l { left: 16%; }
+.cm-orb-r { right: 16%; }
+.cm-reactor.cm-fusing .cm-orb-l { transform: translateX(74px) scale(0.6); opacity: 0.2; }
+.cm-reactor.cm-fusing .cm-orb-r { transform: translateX(-74px) scale(0.6); opacity: 0.2; }
+.cm-reactor.cm-fusing .cm-core-token { transform: scale(1.16); box-shadow: 0 0 42px rgba(56,189,248,0.85); }
+.cm-reactor.cm-win-fx .cm-core-token { transform: scale(1.12); box-shadow: 0 0 44px rgba(16,185,129,0.9); }
+.cm-reactor.cm-rug-fx { animation: rugShake 0.45s ease; border-color: rgba(244,63,94,0.85); }
+@keyframes rugShake {
+  0%,100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); } 40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); } 80% { transform: translateX(5px); }
+}
+.cm-prob-track {
+  height: 7px; border-radius: 999px; background: rgba(148,163,184,0.16);
+  overflow: hidden; margin-top: 8px;
+}
+.cm-prob-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981);
+  transition: width 0.32s ease;
+}
+
+/* 3. MINECRAFT: Block HP Bar, Progressive Cracks & Shatter */
+.mc-block-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.mc-active-block { position: relative; overflow: hidden; }
+.mc-cracks {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background-image:
+    linear-gradient(32deg, transparent 46%, rgba(0,0,0,0.75) 48%, rgba(0,0,0,0.75) 52%, transparent 54%),
+    linear-gradient(-42deg, transparent 44%, rgba(0,0,0,0.7) 47%, rgba(0,0,0,0.7) 51%, transparent 54%),
+    linear-gradient(78deg, transparent 47%, rgba(0,0,0,0.6) 49%, rgba(0,0,0,0.6) 52%, transparent 55%);
+  transition: opacity 0.1s ease;
+}
+.mc-active-block.mc-shatter {
+  animation: mcShatter 0.2s ease forwards;
+}
+@keyframes mcShatter {
+  0% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(1.16) rotate(4deg); opacity: 0.7; }
+  100% { transform: scale(0.75); opacity: 0.25; }
+}
+.mc-bhp-wrap { width: 132px; text-align: center; }
+.mc-bhp-bar { height: 6px; border-radius: 999px; background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22); overflow: hidden; }
+.mc-bhp-fill { height: 100%; background: linear-gradient(90deg, #f97316, #facc15); transition: width 0.12s ease; }
+.mc-bhp-txt { font-size: 10px; color: #cbd5e1; font-weight: 700; display: block; margin-top: 3px; }
+
+/* 4. PvP DUEL ARENA: Waiting Radar, Live Clash & Rematch */
+.pvp-duel-stage {
+  border-radius: 18px; padding: 16px; margin-bottom: 12px;
+  background: linear-gradient(155deg, rgba(30,41,59,0.92), rgba(15,23,42,0.98));
+  border: 1.5px solid rgba(56,189,248,0.35);
+  box-shadow: 0 12px 32px -10px rgba(14,165,233,0.3);
+}
+.pvp-duel-top {
+  display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #cbd5e1; margin-bottom: 12px;
+}
+.pvp-versus-row {
+  display: flex; align-items: center; justify-content: space-around; gap: 10px; margin: 10px 0;
+}
+.pvp-fighter { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 40%; }
+.pvp-avatar {
+  width: 56px; height: 56px; border-radius: 50%; font-size: 26px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(15,23,42,0.9); border: 2px solid #38bdf8;
+}
+.pvp-fighter.searching .pvp-avatar { border-style: dashed; border-color: #94a3b8; animation: pulseSoft 1.2s ease-in-out infinite; }
+.pvp-fighter.ready .pvp-avatar { border-color: #f97316; box-shadow: 0 0 18px rgba(249,115,22,0.45); }
+.pvp-fname { font-size: 12px; font-weight: 800; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-vs-pill {
+  font-size: 14px; font-weight: 900; padding: 5px 10px; border-radius: 10px;
+  background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+}
+.pvp-stage-center { text-align: center; padding: 14px 0; min-height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pvp-radar-wrap { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+.pvp-radar-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid #38bdf8; animation: radarPing 1.4s cubic-bezier(0,0,0.2,1) infinite;
+}
+@keyframes radarPing { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes pulseSoft { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+.pvp-radar-ico { font-size: 30px; }
+.pvp-wait-txt { font-size: 12.5px; color: #94a3b8; font-weight: 600; }
+.pvp-anim-coin { font-size: 48px; animation: coinFlip3d 0.45s linear infinite; }
+@keyframes coinFlip3d { 0% { transform: rotateY(0deg) scale(1); } 50% { transform: rotateY(180deg) scale(1.18); } 100% { transform: rotateY(360deg) scale(1); } }
+.pvp-anim-dice, .pvp-anim-rps { font-size: 36px; font-weight: 900; display: flex; align-items: center; gap: 14px; animation: rpsBounce 0.28s ease-in-out infinite; }
+.pvp-anim-dice span, .pvp-anim-rps span { font-size: 14px; color: #fbbf24; }
+.pvp-res-badge {
+  font-size: 16px; font-weight: 900; padding: 8px 16px; border-radius: 12px; margin-bottom: 6px;
+}
+.pvp-res-badge.win { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(52,211,153,0.5); }
+.pvp-res-badge.lose { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); }
+.pvp-res-detail { font-size: 12px; color: #cbd5e1; }
+.pvp-stage-actions { margin-top: 8px; }
+
+/* 5. FULL BLACKJACK FELT TABLE */
+.bj-table {
+  border-radius: 18px; padding: 14px 12px; margin-bottom: 10px;
+  background: radial-gradient(ellipse at 50% 40%, #0d5c3e 0%, #063826 70%, #042419 100%);
+  border: 2px solid rgba(250,204,21,0.32);
+  box-shadow: inset 0 0 36px rgba(0,0,0,0.45), 0 8px 24px rgba(0,0,0,0.35);
+}
+.bj-table-top, .bj-table-bot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 8px;
+}
+.bj-badge {
+  font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+  background: rgba(0,0,0,0.45); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14);
+}
+.bj-badge.me { border-color: rgba(250,204,21,0.55); color: #fde047; }
+.bj-rules-pill { font-size: 10px; color: rgba(255,255,255,0.68); font-weight: 700; }
+.bj-pot-pill {
+  font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+  background: rgba(245,158,11,0.22); color: #fde047; border: 1px solid rgba(245,158,11,0.55);
+  font-family: var(--font-mono, monospace);
+}
+.bj-felt-divider {
+  text-align: center; margin: 10px 0; position: relative;
+  border-top: 1px dashed rgba(250,204,21,0.22); padding-top: 6px;
+}
+.bj-felt-divider span { font-size: 9.5px; letter-spacing: 1px; font-weight: 800; color: rgba(250,204,21,0.55); }
+.cards-row .playing-card, .cards-row .bj-card {
+  animation: slotDropIn 0.24s cubic-bezier(.22,1,.36,1);
+}
+
+/* 6. HI-LO 3D CARD STAGE */
+.hilo-stage {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 14px 10px; margin-bottom: 10px; border-radius: 18px;
+  background: radial-gradient(circle at 50% 25%, rgba(99,102,241,0.2), rgba(15,23,42,0.95) 75%);
+  border: 1px solid rgba(129,140,248,0.28);
+  perspective: 800px;
+}
+.hilo-sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; font-weight: 600; }
+.hilo-card-3d {
+  position: relative; width: 112px; height: 156px; border-radius: 14px;
+  background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 14px 30px rgba(0,0,0,0.45), 0 0 20px rgba(99,102,241,0.25);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  user-select: none;
+}
+.hilo-card-3d.red { color: #dc2626; }
+.hilo-card-3d.black { color: #0f172a; }
+.hilo-card-3d.hilo-flip { animation: hiloFlip3d 0.38s cubic-bezier(.22,1,.36,1); }
+@keyframes hiloFlip3d {
+  0% { transform: rotateY(90deg) scale(0.86); opacity: 0.4; }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+}
+.hc-corner {
+  position: absolute; display: flex; flex-direction: column; align-items: center;
+  font-size: 13px; font-weight: 900; line-height: 1.05;
+}
+.hc-corner.top { top: 8px; left: 9px; }
+.hc-corner.bot { bottom: 8px; right: 9px; transform: rotate(180deg); }
+.hc-center { font-size: 42px; line-height: 1; }
+.hc-rank { font-size: 20px; font-weight: 900; margin-top: 2px; }
+.hilo-trail {
+  display: flex; gap: 6px; margin-top: 10px; min-height: 24px; flex-wrap: wrap; justify-content: center;
+}
+.ht-chip {
+  font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 8px;
+  background: rgba(15,23,42,0.8); border: 1px solid rgba(148,163,184,0.24); color: #e2e8f0;
+}
+
+/* 7. RPS (КНБ) DUEL ARENA */
+.rps-stage {
+  display: flex; align-items: center; justify-content: space-around; gap: 10px;
+  padding: 18px 12px; margin-bottom: 12px; border-radius: 18px;
+  background: radial-gradient(circle at 50% 50%, rgba(168,85,247,0.18), rgba(15,23,42,0.96) 75%);
+  border: 1px solid rgba(168,85,247,0.3);
+}
+.rps-fighter-box {
+  width: 40%; text-align: center; padding: 12px 8px; border-radius: 14px;
+  background: rgba(15,23,42,0.75); border: 1.5px solid rgba(148,163,184,0.2);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.rps-fighter-box.rps-win { border-color: #10b981; box-shadow: 0 0 22px rgba(16,185,129,0.45); transform: scale(1.04); }
+.rps-fighter-box.rps-lose { border-color: #f43f5e; opacity: 0.72; }
+.rps-lbl { font-size: 11px; font-weight: 800; color: #94a3b8; letter-spacing: 0.8px; margin-bottom: 6px; }
+.rps-hand { font-size: 46px; line-height: 1.1; }
+.rps-vs-mid { font-size: 15px; font-weight: 900; color: #fde047; min-width: 54px; text-align: center; }
+.rps-shake { animation: rpsBounce 0.22s ease-in-out infinite; }
+@keyframes rpsBounce {
+  0%,100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(-8deg); }
+}
+
+/* 8. CASES LUXURY COLLECTIBLE CARDS */
+.case-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 6px 4px;
+}
+.case-item .ci-ico { font-size: 28px; line-height: 1.05; }
+.case-item .ci-name { font-size: 9.5px; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 74px; }
+.case-item .ci-mult { font-size: 11px; font-weight: 900; color: #fde047; font-family: var(--font-mono, monospace); }
+.case-loot-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  font-size: 10.5px; font-weight: 700; color: #cbd5e1; margin: 4px 0 8px;
+}
+.case-loot-bar span {
+  padding: 2px 7px; border-radius: 8px;
+  background: rgba(30,41,59,0.8); border: 1px solid rgba(148,163,184,0.18);
+}

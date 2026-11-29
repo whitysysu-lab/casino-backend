@@ -206,6 +206,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/play/blackjack/start", s.handleBlackjackStart)
 	mux.HandleFunc("POST /api/play/blackjack/hit", s.handleBlackjackHit)
 	mux.HandleFunc("POST /api/play/blackjack/stand", s.handleBlackjackStand)
+	mux.HandleFunc("POST /api/play/blackjack/double", s.handleBlackjackDouble)
+	mux.HandleFunc("POST /api/play/blackjack/surrender", s.handleBlackjackSurrender)
 	mux.HandleFunc("POST /api/play/baccarat", s.handlePlayBaccarat)
 	mux.HandleFunc("POST /api/play/thimbles", s.handlePlayThimbles)
 	mux.HandleFunc("POST /api/play/rps", s.handlePlayRPS)
