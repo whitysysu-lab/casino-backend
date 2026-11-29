@@ -698,10 +698,10 @@ function showOutcome(elId, bet, win, extra = "", gameId = state.currentGame) {
     haptic("tap"); playSFX("tap");
     showBanner(elId, "warn", `${prefix}Возврат ставки $${win.toFixed(2)}`);
   } else if (win > 0 && win < bet) {
-    haptic("lose"); playSFX(getBal() < 0.01 ? "zero_balance" : "lose", { gain: 0.95 });
+    haptic("lose"); playSFX((!state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "warn", `${prefix}Частичный возврат $${win.toFixed(2)} (-$${(bet - win).toFixed(2)})`);
   } else {
-    haptic("lose"); playSFX(getBal() < 0.01 ? "zero_balance" : "lose", { gain: 0.95 });
+    haptic("lose"); playSFX((!state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "lose", `${prefix}Проигрыш -$${bet.toFixed(2)}`);
   }
 }
@@ -4426,7 +4426,15 @@ async function buyStars(stars) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
+function updateAnnouncementUI() {
+  const el = document.getElementById("casinoAnnouncement");
+  if (!el) return;
+  const txt = (state.limits && state.limits.announcement_text || "").trim();
+  if (txt) { el.textContent = txt; el.style.display = "block"; }
+  else { el.style.display = "none"; }
+}
 function updateWalletUI() {
+  updateAnnouncementUI();
   const minW = Number(state.limits.min_withdraw || 1);
   const wdOn = state.limits.withdrawals_enabled !== false;
   const lbl = document.getElementById("withdrawMinLbl");
@@ -4906,6 +4914,12 @@ function applyOwnerSettingsToForm(st) {
   setVal("ownMinWithdraw", st.min_withdraw_usd);
   setVal("ownMaxPending", st.max_pending_withdrawals);
   setChk("ownMaintenanceOn", st.maintenance_mode);
+  const mb = document.getElementById("ownMinBet"); if (mb && st.min_bet_usd != null) mb.value = st.min_bet_usd;
+  const zs = document.getElementById("ownZeroSoundOn"); if (zs) zs.checked = st.zero_sound_enabled !== false;
+  const bb = document.getElementById("ownBonusBuyOn"); if (bb) bb.checked = st.bonus_buy_enabled !== false;
+  const pv = document.getElementById("ownPvPOn"); if (pv) pv.checked = st.pvp_enabled !== false;
+  const an = document.getElementById("ownAnnouncement"); if (an) an.value = st.announcement_text || "";
+
 }
 
 async function saveOwnerSettings() {
@@ -4919,7 +4933,12 @@ async function saveOwnerSettings() {
       withdrawals_enabled: !!document.getElementById("ownWithdrawOn")?.checked,
       min_withdraw_usd: parseFloat(document.getElementById("ownMinWithdraw")?.value || "1"),
       max_pending_withdrawals: parseInt(document.getElementById("ownMaxPending")?.value || "2", 10),
-      maintenance_mode: !!document.getElementById("ownMaintenanceOn")?.checked
+      maintenance_mode: !!document.getElementById("ownMaintenanceOn")?.checked,
+      min_bet_usd: parseFloat(document.getElementById("ownMinBet")?.value || "0.10"),
+      zero_sound_enabled: !!document.getElementById("ownZeroSoundOn")?.checked,
+      bonus_buy_enabled: !!document.getElementById("ownBonusBuyOn")?.checked,
+      pvp_enabled: !!document.getElementById("ownPvPOn")?.checked,
+      announcement_text: (document.getElementById("ownAnnouncement")?.value || "").trim()
     };
     const data = await ownerFetch("/api/owner/settings", {
       method: "POST",
@@ -4936,7 +4955,12 @@ async function saveOwnerSettings() {
         withdrawals_enabled: data.settings.withdrawals_enabled,
         min_withdraw: data.settings.min_withdraw_usd,
         max_pending_withdrawals: data.settings.max_pending_withdrawals,
-        maintenance_mode: data.settings.maintenance_mode
+        maintenance_mode: data.settings.maintenance_mode,
+        min_bet: data.settings.min_bet_usd,
+        zero_sound_enabled: data.settings.zero_sound_enabled,
+        bonus_buy_enabled: data.settings.bonus_buy_enabled,
+        pvp_enabled: data.settings.pvp_enabled,
+        announcement_text: data.settings.announcement_text
       };
     }
     updateWalletUI();

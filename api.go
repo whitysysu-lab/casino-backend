@@ -332,6 +332,11 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			"withdrawals_enabled":     st.WithdrawalsEnabled,
 			"min_withdraw":            st.MinWithdrawUSD,
 			"max_pending_withdrawals": st.MaxPendingWithdrawals,
+			"min_bet":                 st.MinBetUSD,
+			"zero_sound_enabled":      st.ZeroSoundEnabled,
+			"bonus_buy_enabled":       st.BonusBuyEnabled,
+			"pvp_enabled":             st.PvPEnabled,
+			"announcement_text":       st.AnnouncementText,
 			"maintenance_mode":        st.MaintenanceMode,
 		},
 		"active_mines":     activeMines,
@@ -1068,6 +1073,14 @@ func (s *Server) handleOwnerUpdateSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if math.IsNaN(req.MinBetUSD) || math.IsInf(req.MinBetUSD, 0) || req.MinBetUSD < 0.1 || req.MinBetUSD > 100.0 {
+		req.MinBetUSD = 0.10
+	}
+	req.MinBetUSD = round2(req.MinBetUSD)
+	req.AnnouncementText = strings.TrimSpace(req.AnnouncementText)
+	if len([]rune(req.AnnouncementText)) > 140 {
+		req.AnnouncementText = string([]rune(req.AnnouncementText)[:140])
+	}
 	req.MaxBetUSD = round2(req.MaxBetUSD)
 	req.MaxWinUSD = round2(req.MaxWinUSD)
 	req.MinWithdrawUSD = round2(req.MinWithdrawUSD)
@@ -1083,7 +1096,7 @@ func (s *Server) handleOwnerUpdateSettings(w http.ResponseWriter, r *http.Reques
 		req.MaxWinEnabled, req.MaxWinUSD,
 		req.WithdrawalsEnabled, req.MinWithdrawUSD, req.MaxPendingWithdrawals,
 		req.MaintenanceMode,
-	)
+	) + fmt.Sprintf(" • МинСтавка:$%.2f • МемЗвук:%v • BonusBuy:%v • PvP:%v", req.MinBetUSD, req.ZeroSoundEnabled, req.BonusBuyEnabled, req.PvPEnabled)
 	s.logStaffAction(ctx, owner.UserID, owner.Username, "settings_update", 0, summary)
 
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -2882,7 +2882,7 @@ async function playPvPDuelAnimationV6(roomObj) {
   await v6Sleep(650);
   pvpActiveRoom.state = "finished";
   renderPvPDuelStageV6();
-  playSFX(pvpActiveRoom.i_won ? "bigwin" : (getBal() < 0.01 ? "zero_balance" : "lose"), { gain: 0.95 });
+  playSFX(pvpActiveRoom.i_won ? "bigwin" : ((!state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose"), { gain: 0.95 });
   haptic(pvpActiveRoom.i_won ? "win" : "lose");
   if (typeof fetchMe === "function") fetchMe().catch(() => {});
 }

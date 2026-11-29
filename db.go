@@ -36,6 +36,8 @@ type RuntimeSettings struct {
 	MaxBetEnabled         bool    `json:"max_bet_enabled"`
 	MaxBetUSD             float64 `json:"max_bet_usd"`
 	MaxBetCents           int64   `json:"-"`
+	MinBetUSD             float64 `json:"min_bet_usd"`
+	MinBetCents           int64   `json:"-"`
 	MaxWinEnabled         bool    `json:"max_win_enabled"`
 	MaxWinUSD             float64 `json:"max_win_usd"`
 	MaxWinCents           int64   `json:"-"`
@@ -43,6 +45,10 @@ type RuntimeSettings struct {
 	MinWithdrawUSD        float64 `json:"min_withdraw_usd"`
 	MaxPendingWithdrawals int     `json:"max_pending_withdrawals"`
 	MaintenanceMode       bool    `json:"maintenance_mode"`
+	ZeroSoundEnabled      bool    `json:"zero_sound_enabled"`
+	BonusBuyEnabled       bool    `json:"bonus_buy_enabled"`
+	PvPEnabled            bool    `json:"pvp_enabled"`
+	AnnouncementText      string  `json:"announcement_text"`
 }
 
 func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
@@ -172,8 +178,18 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 			min_withdraw_usd DOUBLE PRECISION NOT NULL DEFAULT 1.0,
 			max_pending_withdrawals INTEGER NOT NULL DEFAULT 2,
 			maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+			min_bet_usd DOUBLE PRECISION NOT NULL DEFAULT 0.10,
+			zero_sound_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			bonus_buy_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			pvp_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+			announcement_text TEXT NOT NULL DEFAULT '',
 			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		);`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS min_bet_usd DOUBLE PRECISION NOT NULL DEFAULT 0.10;`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS zero_sound_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS bonus_buy_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS pvp_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS announcement_text TEXT NOT NULL DEFAULT '';`,
 		`CREATE TABLE IF NOT EXISTS staff_audit_logs (
 			id BIGSERIAL PRIMARY KEY,
 			actor_id BIGINT NOT NULL,
@@ -371,6 +387,12 @@ func (s *Server) defaultRuntimeSettings() RuntimeSettings {
 	return RuntimeSettings{
 		MaxBetEnabled:         true,
 		MaxBetUSD:             s.cfg.MaxBetUSD,
+		MinBetUSD:             0.10,
+		MinBetCents:           10,
+		ZeroSoundEnabled:      true,
+		BonusBuyEnabled:       true,
+		PvPEnabled:            true,
+		AnnouncementText:      "",
 		MaxBetCents:           s.cfg.MaxBetCents,
 		MaxWinEnabled:         true,
 		MaxWinUSD:             s.cfg.MaxWinUSD,
@@ -391,6 +413,10 @@ func (s *Server) getSettings() RuntimeSettings {
 
 func (s *Server) setSettings(st RuntimeSettings) {
 	st.MaxBetCents = toCents(st.MaxBetUSD)
+	if st.MinBetUSD < 0.10 {
+		st.MinBetUSD = 0.10
+	}
+	st.MinBetCents = toCents(st.MinBetUSD)
 	st.MaxWinCents = toCents(st.MaxWinUSD)
 	s.settingsMu.Lock()
 	s.settings = st
@@ -411,12 +437,14 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 	var st RuntimeSettings
 	err := s.pool.QueryRow(
 		ctx,
-		`SELECT max_bet_enabled, max_bet_usd, max_win_enabled, max_win_usd,
-		        withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode
+		`SELECT max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd,
+		        withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode,
+		        zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text
 		 FROM casino_settings WHERE id = 1`,
 	).Scan(
-		&st.MaxBetEnabled, &st.MaxBetUSD, &st.MaxWinEnabled, &st.MaxWinUSD,
+		&st.MaxBetEnabled, &st.MaxBetUSD, &st.MinBetUSD, &st.MaxWinEnabled, &st.MaxWinUSD,
 		&st.WithdrawalsEnabled, &st.MinWithdrawUSD, &st.MaxPendingWithdrawals, &st.MaintenanceMode,
+		&st.ZeroSoundEnabled, &st.BonusBuyEnabled, &st.PvPEnabled, &st.AnnouncementText,
 	)
 	if err != nil {
 		log.Printf("[WARN] loadRuntimeSettings fallback to defaults: %v", err)
@@ -429,20 +457,26 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) error {
 	_, err := s.pool.Exec(
 		ctx,
-		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, updated_at)
-		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, updated_at)
+		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CURRENT_TIMESTAMP)
 		 ON CONFLICT (id) DO UPDATE SET
 		     max_bet_enabled = EXCLUDED.max_bet_enabled,
 		     max_bet_usd = EXCLUDED.max_bet_usd,
+		     min_bet_usd = EXCLUDED.min_bet_usd,
 		     max_win_enabled = EXCLUDED.max_win_enabled,
 		     max_win_usd = EXCLUDED.max_win_usd,
 		     withdrawals_enabled = EXCLUDED.withdrawals_enabled,
 		     min_withdraw_usd = EXCLUDED.min_withdraw_usd,
 		     max_pending_withdrawals = EXCLUDED.max_pending_withdrawals,
 		     maintenance_mode = EXCLUDED.maintenance_mode,
+		     zero_sound_enabled = EXCLUDED.zero_sound_enabled,
+		     bonus_buy_enabled = EXCLUDED.bonus_buy_enabled,
+		     pvp_enabled = EXCLUDED.pvp_enabled,
+		     announcement_text = EXCLUDED.announcement_text,
 		     updated_at = CURRENT_TIMESTAMP`,
-		st.MaxBetEnabled, st.MaxBetUSD, st.MaxWinEnabled, st.MaxWinUSD,
+		st.MaxBetEnabled, st.MaxBetUSD, st.MinBetUSD, st.MaxWinEnabled, st.MaxWinUSD,
 		st.WithdrawalsEnabled, st.MinWithdrawUSD, st.MaxPendingWithdrawals, st.MaintenanceMode,
+		st.ZeroSoundEnabled, st.BonusBuyEnabled, st.PvPEnabled, st.AnnouncementText,
 	)
 	if err != nil {
 		return err

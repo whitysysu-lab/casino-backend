@@ -1034,6 +1034,10 @@ func (s *Server) handlePvPCreate(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+		if !s.getSettings().PvPEnabled {
+		writeError(w, http.StatusServiceUnavailable, "PvP-арена временно отключена администрацией")
+		return
+	}
 	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
 		writeHandledError(w, err)
 		return
@@ -1118,6 +1122,10 @@ func (s *Server) handlePvPJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
 		writeHandledError(w, err)
+		return
+	}
+		if !s.getSettings().PvPEnabled {
+		writeError(w, http.StatusServiceUnavailable, "PvP-арена временно отключена администрацией")
 		return
 	}
 	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
@@ -1422,6 +1430,10 @@ func (s *Server) handlePvPRematchOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
 		writeHandledError(w, err)
+		return
+	}
+		if !s.getSettings().PvPEnabled {
+		writeError(w, http.StatusServiceUnavailable, "PvP-арена временно отключена администрацией")
 		return
 	}
 	if err := s.checkMaintenance(ctx, u.UserID); err != nil {

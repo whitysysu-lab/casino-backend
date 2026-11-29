@@ -36,6 +36,9 @@ func (s *Server) parseSlotCost(req slotModeReq) (baseBetCents int64, costCents i
 		return 0, 0, "", newAPIError(http.StatusBadRequest, "Некорректный режим слота")
 	}
 	st := s.getSettings()
+	if mode == "buy" && !st.BonusBuyEnabled {
+		return 0, 0, "", newAPIError(http.StatusForbidden, "Покупка бонусок временно отключена администрацией")
+	}
 	if st.MaxBetEnabled && costCents > st.MaxBetCents {
 		return 0, 0, "", newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная стоимость спина/покупки — $%.2f", st.MaxBetUSD))
 	}
