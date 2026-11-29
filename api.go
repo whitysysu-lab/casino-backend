@@ -208,6 +208,86 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Active Crypto Mines
+	var activeCryptoMines map[string]any
+	{
+		var betCents int64
+		var minesCount int
+		var revRaw string
+		var mult float64
+		err := s.pool.QueryRow(
+			ctx,
+			`SELECT bet_cents, mines_count, revealed, multiplier FROM cryptomines_games WHERE user_id = $1 AND active = 1`,
+			uid,
+		).Scan(&betCents, &minesCount, &revRaw, &mult)
+		if err == nil {
+			var revealed []int
+			_ = json.Unmarshal([]byte(revRaw), &revealed)
+			if revealed == nil {
+				revealed = make([]int, 0)
+			}
+			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			activeCryptoMines = map[string]any{
+				"bet":           toDollars(betCents),
+				"mines_count":   minesCount,
+				"revealed":      revealed,
+				"multiplier":    mult,
+				"potential_win": toDollars(potCents),
+			}
+		}
+	}
+
+	// Active Crypto Merge
+	var activeCryptoMerge map[string]any
+	{
+		var betCents int64
+		var tier int
+		var mult float64
+		err := s.pool.QueryRow(
+			ctx,
+			`SELECT bet_cents, tier, multiplier FROM cryptomerge_games WHERE user_id = $1 AND active = 1`,
+			uid,
+		).Scan(&betCents, &tier, &mult)
+		if err == nil {
+			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			activeCryptoMerge = map[string]any{
+				"bet":           toDollars(betCents),
+				"tier":          tier,
+				"multiplier":    mult,
+				"potential_win": toDollars(potCents),
+			}
+		}
+	}
+
+	// Active Penalty Pro
+	var activePenalty map[string]any
+	{
+		var betCents int64
+		var step int
+		var mult float64
+		var histRaw string
+		err := s.pool.QueryRow(
+			ctx,
+			`SELECT bet_cents, step, multiplier, history FROM penalty_games WHERE user_id = $1 AND active = 1`,
+			uid,
+		).Scan(&betCents, &step, &mult, &histRaw)
+		if err == nil {
+			var hist []map[string]any
+			_ = json.Unmarshal([]byte(histRaw), &hist)
+			if hist == nil {
+				hist = make([]map[string]any, 0)
+			}
+			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			activePenalty = map[string]any{
+				"bet":           toDollars(betCents),
+				"step":          step,
+				"multiplier":    mult,
+				"history":       hist,
+				"potential_win": toDollars(potCents),
+			}
+		}
+	}
+
 	// Recent Withdrawals
 	withdrawals := make([]map[string]any, 0)
 	wdRows, err := s.pool.Query(
@@ -258,7 +338,10 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		"active_crash":     activeCrash,
 		"active_tower":     activeTower,
 		"active_blackjack": activeBJ,
-		"active_chicken":   activeChicken,
+		"active_chicken":     activeChicken,
+		"active_cryptomines": activeCryptoMines,
+		"active_cryptomerge": activeCryptoMerge,
+		"active_penalty":     activePenalty,
 		"withdrawals":      withdrawals,
 		"is_admin":         len(perms) > 0,
 		"is_owner":         s.isOwner(uid),

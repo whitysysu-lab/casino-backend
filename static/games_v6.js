@@ -1217,7 +1217,10 @@ const PEN_MULTS = [1.45, 2.25, 3.60, 6.20, 12.00];
 let penV6 = { active: false, bet: 0, step: 0, mult: 1.0, history: [] };
 
 function renderPenaltyProV6(box, histHtml) {
-  penV6 = { active: false, bet: 0, step: 0, mult: 1.0, history: [] };
+  const saved = !state.isDemo ? state.activePenalty : null;
+  penV6 = saved
+    ? { active: true, bet: Number(saved.bet) || 1, step: Number(saved.step) || 0, mult: Number(saved.multiplier) || 1.0, history: [...(saved.history || [])] }
+    : { active: false, bet: 0, step: 0, mult: 1.0, history: [] };
   const zones = ["↖ Девятка", "⬆ Верх", "↗ Девятка", "⬅ Лево", "🎯 Центр", "➡ Право", "↙ Низ Л", "⬇ Низ", "↘ Низ П"];
   box.innerHTML = `
     ${histHtml}
@@ -1228,8 +1231,19 @@ function renderPenaltyProV6(box, histHtml) {
     </div>
     ${betControlsHTML("НАЧАТЬ СЕРИЮ ПЕНАЛЬТИ", "startPenaltyV6()")}
     <button class="action-btn success" id="penCashBtn" style="display:none;margin-top:8px;" onclick="cashoutPenaltyV6()">ЗАБРАТЬ ВЫИГРЫШ</button>
-    <div id="gameResult" class="result-banner"></div>
   `;
+  if (saved) {
+    const bi = document.getElementById("betInput");
+    if (bi) bi.value = penV6.bet;
+    updatePenDots();
+    const ml = document.getElementById("penMultLbl");
+    if (ml) ml.textContent = penV6.step > 0 ? `${penV6.mult}× (след. ${PEN_MULTS[penV6.step] || penV6.mult}×)` : `След. гол: ${PEN_MULTS[0]}×`;
+    const cb = document.getElementById("penCashBtn");
+    if (cb && penV6.step > 0) {
+      cb.style.display = "block";
+      cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || penV6.bet * penV6.mult).toFixed(2)} (${penV6.mult}×)`;
+    }
+  }
 }
 
 function updatePenDots() {
@@ -1257,6 +1271,7 @@ async function startPenaltyV6() {
     const d = await apiFetch("/api/play/penalty_series/start", { method: "POST", body: JSON.stringify({ bet }) });
     applyBalance(d.balance);
     penV6 = { active: true, bet, step: 0, mult: 1.0, history: [] };
+    state.activePenalty = { bet, step: 0, multiplier: 1.0, history: [], potential_win: bet };
     updatePenDots();
     document.getElementById("penMultLbl").textContent = `След. гол: ${d.next_mult}×`;
     showToast("Серия началась! Бейте по любой из 9 зон", "success");
@@ -1300,6 +1315,7 @@ async function kickPenaltyV6(zone) {
 
   if (res.status === "saved") {
     penV6.active = false;
+    if (!state.isDemo) state.activePenalty = null;
     if (btn) btn.classList.add("keeper-save");
     if (cashBtn) cashBtn.style.display = "none";
     playSFX("lose");
@@ -1307,6 +1323,7 @@ async function kickPenaltyV6(zone) {
     pushGameHistory("penalty", "🧤", "lose");
   } else if (res.status === "won") {
     penV6.active = false;
+    if (!state.isDemo) state.activePenalty = null;
     if (btn) btn.classList.add("goal-hit");
     if (cashBtn) cashBtn.style.display = "none";
     applyBalance(res.balance);
@@ -1316,6 +1333,7 @@ async function kickPenaltyV6(zone) {
   } else {
     if (btn) btn.classList.add("goal-hit");
     penV6.step = res.step; penV6.mult = res.multiplier;
+    if (!state.isDemo) state.activePenalty = { bet: penV6.bet, step: res.step, multiplier: res.multiplier, history: penV6.history, potential_win: res.potential_win };
     document.getElementById("penMultLbl").textContent = `${res.multiplier}× (след. ${res.next_mult}×)`;
     if (cashBtn) {
       cashBtn.style.display = "block";
@@ -1339,6 +1357,7 @@ async function cashoutPenaltyV6() {
   try {
     const res = await apiFetch("/api/play/penalty_series/cashout", { method: "POST" });
     penV6.active = false;
+    state.activePenalty = null;
     document.getElementById("penCashBtn").style.display = "none";
     applyBalance(res.balance);
     playSFX("win");
@@ -1353,7 +1372,10 @@ const CRYPTO_ICONS = ["₿", "Ξ", "◎", "💎", "🪙"];
 let cmV6 = { active: false, bet: 0, minesCount: 3, revealed: [], mult: 1.0, demoMines: [] };
 
 function renderCryptoMinesV6(box, histHtml) {
-  cmV6 = { active: false, bet: 0, minesCount: 3, revealed: [], mult: 1.0, demoMines: [] };
+  const saved = !state.isDemo ? state.activeCryptoMines : null;
+  cmV6 = saved
+    ? { active: true, bet: Number(saved.bet) || 1, minesCount: saved.mines_count || 3, revealed: [...(saved.revealed || [])], mult: Number(saved.multiplier) || 1.0, demoMines: [] }
+    : { active: false, bet: 0, minesCount: 3, revealed: [], mult: 1.0, demoMines: [] };
   box.innerHTML = `
     ${histHtml}
     <div class="bet-label"><span>Crypto Mines • Рагпулов:</span><span id="cmMultLbl" style="color:var(--volt);">1.00×</span></div>
@@ -1365,8 +1387,23 @@ function renderCryptoMinesV6(box, histHtml) {
     </div>
     ${betControlsHTML("СТАРТ CRYPTO MINES", "startCMV6()")}
     <button class="action-btn success" id="cmCashBtn" style="display:none;margin-top:8px;" onclick="cashoutCMV6()">ЗАБРАТЬ</button>
-    <div id="gameResult" class="result-banner"></div>
   `;
+  if (saved) {
+    setCMCount(cmV6.minesCount);
+    const bi = document.getElementById("betInput");
+    if (bi) bi.value = cmV6.bet;
+    cmV6.revealed.forEach(cell => {
+      const el = document.getElementById(`cmC-${cell}`);
+      if (el) { el.className = "mine-cell safe"; el.textContent = CRYPTO_ICONS[cell % CRYPTO_ICONS.length]; }
+    });
+    const ml = document.getElementById("cmMultLbl");
+    if (ml) ml.textContent = `${cmV6.mult}× (активная игра)`;
+    const cb = document.getElementById("cmCashBtn");
+    if (cb && cmV6.revealed.length > 0) {
+      cb.style.display = "block";
+      cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || cmV6.bet * cmV6.mult).toFixed(2)} (${cmV6.mult}×)`;
+    }
+  }
 }
 
 function setCMCount(n) {
@@ -1393,6 +1430,7 @@ async function startCMV6() {
     const d = await apiFetch("/api/play/cryptomines/start", { method: "POST", body: JSON.stringify({ bet, mines_count: cmV6.minesCount }) });
     applyBalance(d.balance);
     cmV6 = { active: true, bet, minesCount: cmV6.minesCount, revealed: [], mult: 1.0, demoMines: [] };
+    state.activeCryptoMines = { bet, mines_count: cmV6.minesCount, revealed: [], multiplier: 1.0, potential_win: bet };
     document.getElementById("cmMultLbl").textContent = `След. ${d.next_mult}×`;
   } catch (e) { showToast(e.message, "error"); }
 }
@@ -1421,6 +1459,7 @@ async function revealCM(cell) {
   const cashBtn = document.getElementById("cmCashBtn");
   if (d.status === "boom") {
     cmV6.active = false;
+    if (!state.isDemo) state.activeCryptoMines = null;
     if (cashBtn) cashBtn.style.display = "none";
     (d.mines || []).forEach(mi => {
       const mEl = document.getElementById(`cmC-${mi}`);
@@ -1431,6 +1470,7 @@ async function revealCM(cell) {
     pushGameHistory("cryptomines", "RUG", "lose");
   } else if (d.status === "won") {
     cmV6.active = false;
+    if (!state.isDemo) state.activeCryptoMines = null;
     if (el) { el.className = "mine-cell safe"; el.textContent = CRYPTO_ICONS[cell % CRYPTO_ICONS.length]; }
     if (cashBtn) cashBtn.style.display = "none";
     applyBalance(d.balance);
@@ -1439,6 +1479,7 @@ async function revealCM(cell) {
     pushGameHistory("cryptomines", `${d.multiplier}×`, "win");
   } else {
     cmV6.revealed.push(cell); cmV6.mult = d.multiplier;
+    if (!state.isDemo) state.activeCryptoMines = { bet: cmV6.bet, mines_count: cmV6.minesCount, revealed: [...cmV6.revealed], multiplier: d.multiplier, potential_win: d.potential_win };
     if (el) { el.className = "mine-cell safe"; el.textContent = CRYPTO_ICONS[cell % CRYPTO_ICONS.length]; }
     document.getElementById("cmMultLbl").textContent = `${d.multiplier}×`;
     if (cashBtn) { cashBtn.style.display = "block"; cashBtn.textContent = `ЗАБРАТЬ $${Number(d.potential_win).toFixed(2)} (${d.multiplier}×)`; }
@@ -1460,6 +1501,7 @@ async function cashoutCMV6() {
   try {
     const d = await apiFetch("/api/play/cryptomines/cashout", { method: "POST" });
     cmV6.active = false;
+    state.activeCryptoMines = null;
     document.getElementById("cmCashBtn").style.display = "none";
     applyBalance(d.balance);
     playSFX("win");
@@ -1479,7 +1521,10 @@ const MERGE_TIERS = [
 let mgV6 = { active: false, bet: 0, tier: 0, mult: 1.0 };
 
 function renderCryptoMergeV6(box, histHtml) {
-  mgV6 = { active: false, bet: 0, tier: 0, mult: 1.0 };
+  const saved = !state.isDemo ? state.activeCryptoMerge : null;
+  mgV6 = saved
+    ? { active: true, bet: Number(saved.bet) || 1, tier: Number(saved.tier) || 0, mult: Number(saved.multiplier) || 1.0 }
+    : { active: false, bet: 0, tier: 0, mult: 1.0 };
   box.innerHTML = `
     ${histHtml}
     <div class="bet-label"><span>Уровень слияния</span><span id="mgMultLbl" style="color:var(--volt);">DOGE • 1.00×</span></div>
@@ -1492,6 +1537,23 @@ function renderCryptoMergeV6(box, histHtml) {
     <div id="gameResult" class="result-banner"></div>
   `;
   drawMergeLadder();
+  if (saved) {
+    const bi = document.getElementById("betInput");
+    if (bi) bi.value = mgV6.bet;
+    const row = document.getElementById("mgActRow");
+    if (row) row.style.display = "flex";
+    const curT = MERGE_TIERS[mgV6.tier] || MERGE_TIERS[0];
+    const nxtT = MERGE_TIERS[mgV6.tier + 1];
+    const ml = document.getElementById("mgMultLbl");
+    if (ml) ml.textContent = `${curT.name} • ${mgV6.mult}×`;
+    const fb = document.getElementById("mgFuseBtn");
+    if (fb && nxtT) fb.textContent = `⚡ → ${nxtT.name} (${nxtT.ch}%)`;
+    const cb = document.getElementById("mgCashBtn");
+    if (cb) {
+      cb.disabled = mgV6.tier < 1;
+      if (mgV6.tier >= 1) cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || mgV6.bet * mgV6.mult).toFixed(2)}`;
+    }
+  }
 }
 
 function drawMergeLadder() {
@@ -1515,6 +1577,7 @@ async function startMergeV6() {
       const d = await apiFetch("/api/play/cryptomerge/start", { method: "POST", body: JSON.stringify({ bet }) });
       applyBalance(d.balance);
       mgV6 = { active: true, bet, tier: 0, mult: 1.0 };
+      state.activeCryptoMerge = { bet, tier: 0, multiplier: 1.0, potential_win: bet };
     } catch (e) { showToast(e.message, "error"); return; }
   }
   drawMergeLadder();
@@ -1549,12 +1612,14 @@ async function fuseMergeV6() {
 
   if (d.status === "burned") {
     mgV6.active = false;
+    if (!state.isDemo) state.activeCryptoMerge = null;
     document.getElementById("mgActRow").style.display = "none";
     playSFX("lose");
     showOutcome("gameResult", mgV6.bet, 0, "🔥 Ликвидация токена!", "cryptomerge");
     pushGameHistory("cryptomerge", "BURN", "lose");
   } else if (d.status === "won") {
     mgV6.active = false;
+    if (!state.isDemo) state.activeCryptoMerge = null;
     document.getElementById("mgActRow").style.display = "none";
     applyBalance(d.balance);
     playSFX("win");
@@ -1562,6 +1627,7 @@ async function fuseMergeV6() {
     pushGameHistory("cryptomerge", "85×", "win");
   } else {
     mgV6.tier = d.tier; mgV6.mult = d.multiplier;
+    if (!state.isDemo) state.activeCryptoMerge = { bet: mgV6.bet, tier: d.tier, multiplier: d.multiplier, potential_win: d.potential_win };
     document.getElementById("mgMultLbl").textContent = `${d.token} • ${d.multiplier}×`;
     document.getElementById("mgFuseBtn").textContent = `⚡ → ${d.next_token} (${d.next_chance}%)`;
     const cb = document.getElementById("mgCashBtn");
@@ -1586,6 +1652,7 @@ async function cashoutMergeV6() {
   try {
     const d = await apiFetch("/api/play/cryptomerge/cashout", { method: "POST" });
     mgV6.active = false;
+    state.activeCryptoMerge = null;
     document.getElementById("mgActRow").style.display = "none";
     applyBalance(d.balance);
     playSFX("win");

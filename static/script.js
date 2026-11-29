@@ -314,6 +314,7 @@ let state = {
   activeTower: null, demoTower: null,
   activeBj: null, demoBj: null,
   activeChicken: null, demoChicken: null,
+  activeCryptoMines: null, activeCryptoMerge: null, activePenalty: null,
   hiloCard: 7,
   demoHiloCard: Math.floor(Math.random() * 11) + 3,
   wheelRotation: 0, coinAngle: 0,
@@ -711,6 +712,9 @@ function hasActiveSession(gameId) {
   if (gameId === "tower") return !!(state.isDemo ? state.demoTower : state.activeTower);
   if (gameId === "blackjack") return !!(state.isDemo ? state.demoBj : state.activeBj);
   if (gameId === "chicken") return !!(state.isDemo ? state.demoChicken : state.activeChicken);
+  if (gameId === "cryptomines") return !state.isDemo && !!state.activeCryptoMines;
+  if (gameId === "cryptomerge") return !state.isDemo && !!state.activeCryptoMerge;
+  if (gameId === "penalty") return !state.isDemo && !!state.activePenalty;
   return false;
 }
 
@@ -795,6 +799,9 @@ async function loadProfile() {
     state.activeTower = data.active_tower;
     state.activeBj = data.active_blackjack;
     state.activeChicken = data.active_chicken;
+    state.activeCryptoMines = data.active_cryptomines || null;
+    state.activeCryptoMerge = data.active_cryptomerge || null;
+    state.activePenalty = data.active_penalty || null;
     state.withdrawals = data.withdrawals || [];
     state.isAdmin = !!data.is_admin;
     state.isOwner = !!data.is_owner;
