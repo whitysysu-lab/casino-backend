@@ -61,7 +61,7 @@ func (s *Server) handlePlayDice(w http.ResponseWriter, r *http.Request) {
 	mult := round2(93.0 / float64(chance))
 	var rawWin int64
 	if isWin {
-		rawWin = int64(math.Round(float64(betCents) * mult))
+		rawWin = int64(math.Floor(float64(betCents) * mult))
 	}
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "dice", 1)
@@ -111,7 +111,7 @@ func (s *Server) handlePlayCoinflip(w http.ResponseWriter, r *http.Request) {
 	result := cryptoChoiceString([]string{"heads", "tails"})
 	var rawWin int64
 	if result == req.Choice {
-		rawWin = int64(math.Round(float64(betCents) * 1.90))
+		rawWin = int64(math.Floor(float64(betCents) * 1.90))
 	}
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "coinflip", 1)
@@ -211,7 +211,7 @@ func (s *Server) handlePlayRoulette(w http.ResponseWriter, r *http.Request) {
 	var rawWin int64
 	outMult := 0.0
 	if isWin {
-		rawWin = int64(math.Round(float64(betCents) * mult))
+		rawWin = int64(math.Floor(float64(betCents) * mult))
 		outMult = mult
 	}
 
@@ -255,7 +255,7 @@ func (s *Server) handlePlayWheel(w http.ResponseWriter, r *http.Request) {
 
 	idx := cryptoRandInt(len(wheelSectors))
 	mult := wheelSectors[idx]
-	rawWin := int64(math.Round(float64(betCents) * mult))
+	rawWin := int64(math.Floor(float64(betCents) * mult))
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "wheel", 1)
 	if err != nil {
@@ -344,8 +344,8 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mult := round2(11.7 / float64(count))
-	if mult < 1.03 {
-		mult = 1.03
+	if mult < 1.02 {
+		mult = 1.02
 	}
 	nextCard := cryptoRandInt(13) + 2
 	isWin := nextCard < curCard
@@ -354,7 +354,7 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 	}
 	var winCents int64
 	if isWin {
-		winCents = s.capWin(int64(math.Round(float64(betCents) * mult)))
+		winCents = s.capWin(int64(math.Floor(float64(betCents) * mult)))
 	}
 
 	var newBal int64
@@ -404,9 +404,9 @@ var plinkoBucketsByRows = map[int]map[string][]float64{
 		"high":   {22.0, 4.5, 1.3, 0.3, 0.2, 0.3, 1.3, 4.5, 22.0},
 	},
 	10: {
-		"low":    {7.5, 2.8, 1.4, 1.1, 0.9, 0.55, 0.9, 1.1, 1.4, 2.8, 7.5},
+		"low":    {7.0, 2.6, 1.4, 1.1, 0.85, 0.55, 0.85, 1.1, 1.4, 2.6, 7.0},
 		"medium": {20.0, 5.0, 2.0, 1.3, 0.55, 0.35, 0.55, 1.3, 2.0, 5.0, 20.0},
-		"high":   {65.0, 9.5, 3.0, 0.9, 0.3, 0.2, 0.3, 0.9, 3.0, 9.5, 65.0},
+		"high":   {60.0, 9.0, 2.9, 0.9, 0.3, 0.2, 0.3, 0.9, 2.9, 9.0, 60.0},
 	},
 	12: {
 		"low":    {9.5, 3.0, 1.6, 1.3, 1.1, 0.9, 0.5, 0.9, 1.1, 1.3, 1.6, 3.0, 9.5},
@@ -415,13 +415,13 @@ var plinkoBucketsByRows = map[int]map[string][]float64{
 	},
 	14: {
 		"low":    {12.0, 4.0, 1.9, 1.4, 1.2, 1.0, 0.85, 0.5, 0.85, 1.0, 1.2, 1.4, 1.9, 4.0, 12.0},
-		"medium": {52.0, 14.0, 6.5, 3.8, 1.8, 1.0, 0.5, 0.25, 0.5, 1.0, 1.8, 3.8, 6.5, 14.0, 52.0},
-		"high":   {350.0, 50.0, 16.0, 5.0, 1.8, 0.4, 0.2, 0.2, 0.2, 0.4, 1.8, 5.0, 16.0, 50.0, 350.0},
+		"medium": {48.0, 13.0, 6.2, 3.6, 1.7, 1.0, 0.5, 0.25, 0.5, 1.0, 1.7, 3.6, 6.2, 13.0, 48.0},
+		"high":   {320.0, 48.0, 15.0, 4.8, 1.7, 0.4, 0.2, 0.2, 0.2, 0.4, 1.7, 4.8, 15.0, 48.0, 320.0},
 	},
 	16: {
 		"low":    {15.0, 8.0, 2.0, 1.4, 1.3, 1.1, 1.0, 0.9, 0.5, 0.9, 1.0, 1.1, 1.3, 1.4, 2.0, 8.0, 15.0},
 		"medium": {95.0, 36.0, 9.5, 4.8, 2.8, 1.4, 1.0, 0.45, 0.25, 0.45, 1.0, 1.4, 2.8, 4.8, 9.5, 36.0, 95.0},
-		"high":   {800.0, 110.0, 24.0, 8.5, 3.8, 1.9, 0.3, 0.2, 0.2, 0.2, 0.3, 1.9, 3.8, 8.5, 24.0, 110.0, 800.0},
+		"high":   {750.0, 105.0, 23.0, 8.2, 3.6, 1.8, 0.3, 0.2, 0.2, 0.2, 0.3, 1.8, 3.6, 8.2, 23.0, 105.0, 750.0},
 	},
 }
 
@@ -509,7 +509,7 @@ func (s *Server) handlePlayPlinko(w http.ResponseWriter, r *http.Request) {
 			bucket += dir
 		}
 		mult := bucketsCfg[bucket]
-		rawWin := int64(math.Round(float64(betCents) * mult))
+		rawWin := int64(math.Floor(float64(betCents) * mult))
 		if rawWin > remainingCap {
 			rawWin = remainingCap
 		}
@@ -575,7 +575,7 @@ func (s *Server) handlePlayLimbo(w http.ResponseWriter, r *http.Request) {
 	isWin := result >= req.Target
 	var rawWin int64
 	if isWin {
-		rawWin = int64(math.Round(float64(betCents) * req.Target))
+		rawWin = int64(math.Floor(float64(betCents) * req.Target))
 	}
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "limbo", 1)
@@ -655,7 +655,7 @@ func (s *Server) handlePlayKeno(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mult := kenoPayouts[len(req.Picks)][len(hits)]
-	rawWin := int64(math.Round(float64(betCents) * mult))
+	rawWin := int64(math.Floor(float64(betCents) * mult))
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "keno", 1)
 	if err != nil {
@@ -737,7 +737,7 @@ func (s *Server) handlePlayCases(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rawWin := int64(math.Round(float64(betCents) * picked.Mult))
+	rawWin := int64(math.Floor(float64(betCents) * picked.Mult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "cases", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -850,7 +850,7 @@ func (s *Server) handlePlayBaccarat(w http.ResponseWriter, r *http.Request) {
 	mults := map[string]float64{"player": 1.95, "banker": 1.90, "tie": 8.0}
 	var rawWin int64
 	if req.Choice == winner {
-		rawWin = int64(math.Round(float64(betCents) * mults[winner]))
+		rawWin = int64(math.Floor(float64(betCents) * mults[winner]))
 	}
 
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "baccarat", 1)
@@ -917,7 +917,7 @@ func (s *Server) handlePlayThimbles(w http.ResponseWriter, r *http.Request) {
 	var rawWin int64
 	outMult := 0.0
 	if isWin {
-		rawWin = int64(math.Round(float64(betCents) * mult))
+		rawWin = int64(math.Floor(float64(betCents) * mult))
 		outMult = mult
 	}
 
@@ -976,7 +976,7 @@ func (s *Server) handlePlayRPS(w http.ResponseWriter, r *http.Request) {
 		outcome, mult = "win", 1.85
 	}
 
-	rawWin := int64(math.Round(float64(betCents) * mult))
+	rawWin := int64(math.Floor(float64(betCents) * mult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "rps", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -1040,7 +1040,7 @@ func (s *Server) handlePlayPenalty(w http.ResponseWriter, r *http.Request) {
 	var rawWin int64
 	outMult := 0.0
 	if isGoal {
-		rawWin = int64(math.Round(float64(betCents) * mult))
+		rawWin = int64(math.Floor(float64(betCents) * mult))
 		outMult = mult
 	}
 
@@ -1130,7 +1130,7 @@ func (s *Server) handlePlayScratch(w http.ResponseWriter, r *http.Request) {
 	}
 	cryptoShuffleStrings(grid)
 
-	rawWin := int64(math.Round(float64(betCents) * mult))
+	rawWin := int64(math.Floor(float64(betCents) * mult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "scratch", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -1200,7 +1200,7 @@ func (s *Server) handlePlayDice7(w http.ResponseWriter, r *http.Request) {
 	var rawWin int64
 	outMult := 0.0
 	if isWin {
-		rawWin = int64(math.Round(float64(betCents) * mult))
+		rawWin = int64(math.Floor(float64(betCents) * mult))
 		outMult = mult
 	}
 

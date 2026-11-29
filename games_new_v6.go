@@ -38,7 +38,7 @@ func (s *Server) handleCryptoMinesStart(w http.ResponseWriter, r *http.Request) 
 		writeHandledError(w, err)
 		return
 	}
-	if req.MinesCount < 1 || req.MinesCount > 24 {
+	if req.MinesCount < 2 || req.MinesCount > 24 {
 		writeError(w, http.StatusBadRequest, "Рагпулов должно быть от 1 до 24")
 		return
 	}
@@ -167,7 +167,7 @@ func (s *Server) handleCryptoMinesReveal(w http.ResponseWriter, r *http.Request)
 	revJSON, _ := json.Marshal(revealed)
 
 	if len(revealed) >= 25-minesCount {
-		winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+		winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 		_, _ = tx.Exec(ctx, `UPDATE cryptomines_games SET revealed = $1, multiplier = $2, active = 0 WHERE user_id = $3`, string(revJSON), mult, u.UserID)
 		var newBal int64
 		_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)
@@ -194,7 +194,7 @@ func (s *Server) handleCryptoMinesReveal(w http.ResponseWriter, r *http.Request)
 		"revealed":      revealed,
 		"multiplier":    mult,
 		"next_mult":     minesMultiplier(minesCount, len(revealed)+1),
-		"potential_win": toDollars(s.capWin(int64(math.Round(float64(betCents) * mult)))),
+		"potential_win": toDollars(s.capWin(int64(math.Floor(float64(betCents) * mult)))),
 	})
 }
 
@@ -236,7 +236,7 @@ func (s *Server) handleCryptoMinesCashout(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 	_, _ = tx.Exec(ctx, `UPDATE cryptomines_games SET active = 0 WHERE user_id = $1`, u.UserID)
 	var newBal int64
 	_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)
@@ -398,7 +398,7 @@ func (s *Server) handleCryptoMergeFuse(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if nextTier == len(mergeTiers)-1 {
-		winCents := s.capWin(int64(math.Round(float64(betCents) * cfg.Mult)))
+		winCents := s.capWin(int64(math.Floor(float64(betCents) * cfg.Mult)))
 		_, _ = tx.Exec(ctx, `UPDATE cryptomerge_games SET tier = $1, multiplier = $2, active = 0 WHERE user_id = $3`, nextTier, cfg.Mult, u.UserID)
 		var newBal int64
 		_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)
@@ -424,7 +424,7 @@ func (s *Server) handleCryptoMergeFuse(w http.ResponseWriter, r *http.Request) {
 		"tier":          nextTier,
 		"token":         cfg.Name,
 		"multiplier":    cfg.Mult,
-		"potential_win": toDollars(s.capWin(int64(math.Round(float64(betCents) * cfg.Mult)))),
+		"potential_win": toDollars(s.capWin(int64(math.Floor(float64(betCents) * cfg.Mult)))),
 		"next_token":    nxt.Name,
 		"next_mult":     nxt.Mult,
 		"next_chance":   nxt.Chance,
@@ -461,7 +461,7 @@ func (s *Server) handleCryptoMergeCashout(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 	_, _ = tx.Exec(ctx, `UPDATE cryptomerge_games SET active = 0 WHERE user_id = $1`, u.UserID)
 	var newBal int64
 	_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)
@@ -610,8 +610,8 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 		}
 
 		curTier := mcPickaxeTiers[tier]
-		payCents := int64(math.Round(float64(betCents) * payMult))
-		cumWinCents := s.capWin(int64(math.Round(float64(betCents) * totalMult)))
+		payCents := int64(math.Floor(float64(betCents) * payMult))
+		cumWinCents := s.capWin(int64(math.Floor(float64(betCents) * totalMult)))
 
 		events = append(events, mcHitEvent{
 			Step:       step,
@@ -630,7 +630,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	rawWin := int64(math.Round(float64(betCents) * totalMult))
+	rawWin := int64(math.Floor(float64(betCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "minecraft", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -807,7 +807,7 @@ func (s *Server) handlePenaltySeriesKick(w http.ResponseWriter, r *http.Request)
 	mult := penaltySeriesMults[step]
 	newStep := step + 1
 	if newStep >= maxSteps {
-		winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+		winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 		_, _ = tx.Exec(ctx, `UPDATE penalty_games SET step = $1, multiplier = $2, history = $3, active = 0 WHERE user_id = $4`, newStep, mult, string(histJSON), u.UserID)
 		var newBal int64
 		_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)
@@ -838,7 +838,7 @@ func (s *Server) handlePenaltySeriesKick(w http.ResponseWriter, r *http.Request)
 		"step":          newStep,
 		"multiplier":    mult,
 		"next_mult":     penaltySeriesMults[newStep],
-		"potential_win": toDollars(s.capWin(int64(math.Round(float64(betCents) * mult)))),
+		"potential_win": toDollars(s.capWin(int64(math.Floor(float64(betCents) * mult)))),
 		"history":       hist,
 	})
 }
@@ -873,7 +873,7 @@ func (s *Server) handlePenaltySeriesCashout(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 	_, _ = tx.Exec(ctx, `UPDATE penalty_games SET active = 0 WHERE user_id = $1`, u.UserID)
 	var newBal int64
 	_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`, winCents, u.UserID).Scan(&newBal)

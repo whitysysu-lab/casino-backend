@@ -14,7 +14,7 @@ const GAMES = [
   { id: "slots", name: "Sugar Rush", desc: "Кластеры 7×7 • споты до 128x", cat: "top", badge: "HIT" },
   { id: "crash", name: "Краш", desc: "Живой полёт и быстрый кэшаут", cat: "top", badge: "LIVE" },
   { id: "mines", name: "Мины", desc: "Авто-ход • показ бомб", cat: "top", badge: "TOP" },
-  { id: "plinko", name: "Плинко", desc: "8–16 рядов • до 800x • Turbo", cat: "top" },
+  { id: "plinko", name: "Плинко", desc: "8–16 рядов • до 750x • Turbo", cat: "top" },
   { id: "roulette", name: "Рулетка", desc: "Европейская 0–36 • 34x", cat: "table", badge: "0–36" },
   { id: "tower", name: "Башня", desc: "8 этажей вверх", cat: "arcade" },
   { id: "wheel", name: "Колесо Фортуны", desc: "12 секторов до 3x", cat: "arcade" },
@@ -1179,8 +1179,8 @@ function openGame(game) {
     box.innerHTML = `
       <div class="bet-label"><span>Количество мин (1–24)</span><span id="minesMultLabel" style="color:var(--gold);">Множитель: 1.00x</span></div>
       <div class="bet-input-wrap" style="margin-bottom:6px;">
-        <input type="number" id="minesCount" value="3" min="1" max="24" />
-        <button class="chip-btn" onclick="setMinesPreset(1)">1</button>
+        <input type="number" id="minesCount" value="3" min="2" max="24" />
+        <button class="chip-btn" onclick="setMinesPreset(2)">2</button>
         <button class="chip-btn" onclick="setMinesPreset(3)">3</button>
         <button class="chip-btn" onclick="setMinesPreset(5)">5</button>
         <button class="chip-btn" onclick="setMinesPreset(10)">10</button>

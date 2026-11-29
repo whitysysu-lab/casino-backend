@@ -79,8 +79,8 @@ func (s *Server) validateBetCents(dollars float64) (int64, error) {
 		return 0, newAPIError(http.StatusBadRequest, "Слишком большая ставка")
 	}
 	betCents := toCents(dollars)
-	if betCents <= 0 {
-		return 0, newAPIError(http.StatusBadRequest, "Некорректная ставка")
+	if betCents < 10 {
+		return 0, newAPIError(http.StatusBadRequest, "Минимальная ставка — $0.10")
 	}
 	if st.MaxBetEnabled && betCents > st.MaxBetCents {
 		return 0, newAPIError(http.StatusBadRequest, fmt.Sprintf("Максимальная ставка — $%.2f", st.MaxBetUSD))

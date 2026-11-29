@@ -92,10 +92,23 @@ func (s *Server) tickGlobalCrash(ctx context.Context, now time.Time) {
 	switch h.phase {
 	case "betting":
 		if elapsed >= 6.0 {
-			h.phase = "flying"
 			h.phaseStart = now
 			h.crashPoint = generateSharedCrashPoint()
 			h.currentMult = 1.00
+			if h.crashPoint <= 1.00 {
+				h.phase = "crashed"
+				for _, b := range h.bets {
+					if !b.CashedOut {
+						b.Lost = true
+					}
+				}
+				h.history = append([]float64{h.crashPoint}, h.history...)
+				if len(h.history) > 16 {
+					h.history = h.history[:16]
+				}
+			} else {
+				h.phase = "flying"
+			}
 		}
 	case "flying":
 		m := math.Exp(crashSpeed * elapsed)
@@ -135,7 +148,7 @@ func (s *Server) tickGlobalCrash(ctx context.Context, now time.Time) {
 	h.mu.Unlock()
 
 	for _, b := range autoPayouts {
-		winCents := s.capWin(int64(math.Round(float64(b.BetCents) * b.CashoutMult)))
+		winCents := s.capWin(int64(math.Floor(float64(b.BetCents) * b.CashoutMult)))
 		_, _ = s.creditAsyncWin(ctx, b.UserID, winCents, fmt.Sprintf("mp_crash:slot%d:auto@%.2fx", b.Slot, b.CashoutMult))
 		h.mu.Lock()
 		b.Win = toDollars(winCents)
@@ -393,13 +406,21 @@ func (s *Server) handleMPCrashCashout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Нет активной ставки в этом слоте")
 		return
 	}
-	mult := h.currentMult
+	nowMult := math.Exp(crashSpeed * time.Since(h.phaseStart).Seconds())
+	if h.crashPoint <= 1.00 || nowMult >= h.crashPoint {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Ракета уже улетела!")
+		return
+	}
+	mult := round2(nowMult)
 	if mult < 1.01 {
-		mult = 1.01
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Подождите достижения 1.01x")
+		return
 	}
 	b.CashedOut = true
 	b.CashoutMult = mult
-	winCents := s.capWin(int64(math.Round(float64(b.BetCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(b.BetCents) * mult)))
 	b.Win = toDollars(winCents)
 	h.mu.Unlock()
 
@@ -534,10 +555,17 @@ func (s *Server) tickGlobalRace(ctx context.Context, now time.Time) {
 			h.car2Bust = generateRaceBustPoint()
 			h.car1Mult = 1.00
 			h.car2Mult = 1.00
-			h.car1Busted = false
-			h.car2Busted = false
+			h.car1Busted = h.car1Bust <= 1.00
+			h.car2Busted = h.car2Bust <= 1.00
 			h.car1BustElapsed = 0
 			h.car2BustElapsed = 0
+			if h.car1Busted || h.car2Busted {
+				for _, b := range h.bets {
+					if !b.CashedOut && ((b.Car == 1 && h.car1Busted) || (b.Car == 2 && h.car2Busted)) {
+						b.Lost = true
+					}
+				}
+			}
 		}
 	case "racing":
 		m := math.Exp(raceSpeed * elapsed)
@@ -615,7 +643,7 @@ func (s *Server) tickGlobalRace(ctx context.Context, now time.Time) {
 	h.mu.Unlock()
 
 	for _, b := range autoPayouts {
-		winCents := s.capWin(int64(math.Round(float64(b.BetCents) * b.CashoutMult)))
+		winCents := s.capWin(int64(math.Floor(float64(b.BetCents) * b.CashoutMult)))
 		_, _ = s.creditAsyncWin(ctx, b.UserID, winCents, fmt.Sprintf("race:car%d:auto@%.2fx", b.Car, b.CashoutMult))
 		h.mu.Lock()
 		b.Win = toDollars(winCents)
@@ -877,16 +905,25 @@ func (s *Server) handleMPRaceCashout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Нет активной ставки на это авто")
 		return
 	}
-	mult := h.car1Mult
+	carBust := h.car1Bust
 	if car == 2 {
-		mult = h.car2Mult
+		carBust = h.car2Bust
 	}
+	nowMult := math.Exp(raceSpeed * time.Since(h.phaseStart).Seconds())
+	if carBust <= 1.00 || nowMult >= carBust {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("Авто #%d уже задержано полицией!", car))
+		return
+	}
+	mult := round2(nowMult)
 	if mult < 1.01 {
-		mult = 1.01
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Подождите достижения 1.01x")
+		return
 	}
 	b.CashedOut = true
 	b.CashoutMult = mult
-	winCents := s.capWin(int64(math.Round(float64(b.BetCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(b.BetCents) * mult)))
 	b.Win = toDollars(winCents)
 	h.mu.Unlock()
 
@@ -1146,7 +1183,7 @@ func (s *Server) handlePvPJoin(w http.ResponseWriter, r *http.Request) {
 	if creatorWins {
 		winnerID = creatorID
 	}
-	payoutCents := int64(math.Round(float64(betCents) * 1.90))
+	payoutCents := int64(math.Floor(float64(betCents) * 1.90))
 
 	_, _ = tx.Exec(ctx,
 		`UPDATE pvp_rooms SET opponent_id = $1, opponent_name = $2, winner_id = $3, status = 'finished', result_detail = $4 WHERE id = $5`,

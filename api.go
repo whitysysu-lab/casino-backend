@@ -116,7 +116,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 				revealed = make([]int, 0)
 			}
 			mult := minesMultiplier(minesCount, len(revealed))
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activeMines = map[string]any{
 				"bet":           toDollars(betCents),
 				"mines_count":   minesCount,
@@ -140,7 +140,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		).Scan(&betCents, &diff, &floor)
 		if err == nil {
 			mult := towerMultiplier(diff, floor)
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activeTower = map[string]any{
 				"bet":           toDollars(betCents),
 				"difficulty":    diff,
@@ -168,7 +168,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 				cfg = chickenConfigs["medium"]
 			}
 			mult := chickenMultiplier(diff, step)
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activeChicken = map[string]any{
 				"bet":           toDollars(betCents),
 				"difficulty":    diff,
@@ -226,7 +226,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			if revealed == nil {
 				revealed = make([]int, 0)
 			}
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activeCryptoMines = map[string]any{
 				"bet":           toDollars(betCents),
 				"mines_count":   minesCount,
@@ -249,7 +249,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			uid,
 		).Scan(&betCents, &tier, &mult)
 		if err == nil {
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activeCryptoMerge = map[string]any{
 				"bet":           toDollars(betCents),
 				"tier":          tier,
@@ -277,7 +277,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			if hist == nil {
 				hist = make([]map[string]any, 0)
 			}
-			potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+			potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 			activePenalty = map[string]any{
 				"bet":           toDollars(betCents),
 				"step":          step,

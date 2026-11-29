@@ -221,7 +221,7 @@ func runSugarSpin(baseBetCents int64, hits []int) sugarSpinResult {
 		gridSnap := make([]int, 49)
 		copy(gridSnap, grid)
 
-		stepWinCents := int64(math.Round(float64(baseBetCents) * stepMult))
+		stepWinCents := int64(math.Floor(float64(baseBetCents) * stepMult))
 		steps = append(steps, sugarStep{
 			Exploded:    exploded,
 			Clusters:    stepClusters,
@@ -232,7 +232,7 @@ func runSugarSpin(baseBetCents int64, hits []int) sugarSpinResult {
 		})
 	}
 
-	winCents := int64(math.Round(float64(baseBetCents) * totalMult))
+	winCents := int64(math.Floor(float64(baseBetCents) * totalMult))
 	return sugarSpinResult{
 		InitialGrid: initialGrid,
 		Steps:       steps,
@@ -299,7 +299,7 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rawWin := int64(math.Round(float64(baseBetCents) * totalMult))
+	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "slots", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -458,7 +458,7 @@ func runPayAnywhereSpin(baseBetCents int64, bombChance int, maxBombs int, drawFn
 		BombMult:    bombSum,
 		BaseMult:    baseMult,
 		TotalMult:   effMult,
-		Win:         toDollars(int64(math.Round(float64(baseBetCents) * effMult))),
+		Win:         toDollars(int64(math.Floor(float64(baseBetCents) * effMult))),
 	}
 }
 
@@ -498,7 +498,7 @@ func (s *Server) handlePlaySweetBonanza(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	rawWin := int64(math.Round(float64(baseBetCents) * totalMult))
+	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "sweetbonanza", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -544,7 +544,7 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	baseSpin := runPayAnywhereSpin(baseBetCents, 15, 1, drawBonanzaSym, bonanzaPay, zeusOrbPool)
+	baseSpin := runPayAnywhereSpin(baseBetCents, 13, 1, drawBonanzaSym, bonanzaPay, zeusOrbPool)
 	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 10) || (mode == "normal" && cryptoRandInt(1000) < 5)
 
 	totalMult := baseSpin.TotalMult
@@ -557,14 +557,14 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 	if bonusTriggered {
 		freeSpins = make([]zeusFreeSpin, 0, 10)
 		for i := 0; i < 10; i++ {
-			fs := runPayAnywhereSpin(baseBetCents, 51, 2, drawBonanzaSym, bonanzaPay, zeusOrbPool)
+			fs := runPayAnywhereSpin(baseBetCents, 50, 2, drawBonanzaSym, bonanzaPay, zeusOrbPool)
 			if fs.BaseMult > 0 && fs.BombMult > 0 {
 				globalMult += fs.BombMult
 				if globalMult > 150 {
 					globalMult = 150
 				}
 				fs.TotalMult = round2(fs.BaseMult * float64(globalMult))
-				fs.Win = toDollars(int64(math.Round(float64(baseBetCents) * fs.TotalMult)))
+				fs.Win = toDollars(int64(math.Floor(float64(baseBetCents) * fs.TotalMult)))
 			}
 			freeSpins = append(freeSpins, zeusFreeSpin{
 				bonanzaSpinResult: fs,
@@ -574,7 +574,7 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rawWin := int64(math.Round(float64(baseBetCents) * totalMult))
+	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "zeus", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -714,7 +714,7 @@ func runDogHouseSpin(baseBetCents int64, isFreeSpin bool, stickyWilds []int) dog
 		WildMults: wildMults,
 		WinCells:  winCells,
 		Mult:      totalMult,
-		Win:       toDollars(int64(math.Round(float64(baseBetCents) * totalMult))),
+		Win:       toDollars(int64(math.Floor(float64(baseBetCents) * totalMult))),
 	}
 }
 
@@ -756,7 +756,7 @@ func (s *Server) handlePlayDogHouse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rawWin := int64(math.Round(float64(baseBetCents) * totalMult))
+	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "doghouse", 1)
 	if err != nil {
 		writeHandledError(w, err)

@@ -64,7 +64,7 @@ func (s *Server) handleMinesStart(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
-	if req.MinesCount < 1 || req.MinesCount > 24 {
+	if req.MinesCount < 2 || req.MinesCount > 24 {
 		writeError(w, http.StatusBadRequest, "Мин должно быть от 1 до 24")
 		return
 	}
@@ -256,7 +256,7 @@ func (s *Server) handleMinesReveal(w http.ResponseWriter, r *http.Request) {
 
 	revealed = append(revealed, cell)
 	mult := minesMultiplier(minesCount, len(revealed))
-	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	st := s.getSettings()
 	if len(revealed) == 25-minesCount || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
@@ -366,7 +366,7 @@ func (s *Server) handleMinesCashout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mult := minesMultiplier(minesCount, len(revealed))
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	var newBal int64
 	err = tx.QueryRow(
@@ -442,7 +442,7 @@ func (s *Server) settleCrashIfEndedAt(ctx context.Context, tx pgx.Tx, g *crashGa
 	nowMult := crashMultAt(g.StartedAt, atSec)
 
 	if g.AutoCashout >= 1.05 && nowMult >= g.AutoCashout && g.AutoCashout <= g.CrashPoint {
-		winCents := s.capWin(int64(math.Round(float64(g.BetCents) * g.AutoCashout)))
+		winCents := s.capWin(int64(math.Floor(float64(g.BetCents) * g.AutoCashout)))
 		var newBal int64
 		err := tx.QueryRow(
 			ctx,
@@ -748,7 +748,7 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 			if cashMult > cg.CrashPoint {
 				cashMult = cg.CrashPoint
 			}
-			winCents := s.capWin(int64(math.Round(float64(cg.BetCents) * cashMult)))
+			winCents := s.capWin(int64(math.Floor(float64(cg.BetCents) * cashMult)))
 			var newBal int64
 			err := s.pool.QueryRow(
 				ctx,
@@ -841,7 +841,7 @@ func (s *Server) handleCrashCashout(w http.ResponseWriter, r *http.Request) {
 	if cashMult > g.CrashPoint {
 		cashMult = g.CrashPoint
 	}
-	winCents := s.capWin(int64(math.Round(float64(g.BetCents) * cashMult)))
+	winCents := s.capWin(int64(math.Floor(float64(g.BetCents) * cashMult)))
 
 	var newBal int64
 	err = tx.QueryRow(
@@ -1117,7 +1117,7 @@ func (s *Server) handleTowerClimb(w http.ResponseWriter, r *http.Request) {
 
 	nextFloor := floor + 1
 	mult := towerMultiplier(diff, nextFloor)
-	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	st := s.getSettings()
 	if nextFloor >= towerFloors || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
@@ -1221,7 +1221,7 @@ func (s *Server) handleTowerCashout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mult := towerMultiplier(diff, floor)
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	var newBal int64
 	err = tx.QueryRow(
@@ -1386,7 +1386,7 @@ func (s *Server) handleBlackjackStart(w http.ResponseWriter, r *http.Request) {
 			winCents = betCents
 			outcome = "push"
 		} else if pSc == 21 {
-			winCents = s.capWin(int64(math.Round(float64(betCents) * 2.4)))
+			winCents = s.capWin(int64(math.Floor(float64(betCents) * 2.35)))
 			outcome = "blackjack"
 		}
 		newBal := balCents
@@ -1553,7 +1553,7 @@ func (s *Server) handleBlackjackHit(w http.ResponseWriter, r *http.Request) {
 		if dealerNatural {
 			winCents, outcome = 0, "lose"
 		} else if dSc > 21 || pSc > dSc {
-			winCents, outcome = s.capWin(int64(math.Round(float64(betCents)*1.95))), "win"
+			winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.92))), "win"
 		} else if pSc == dSc {
 			winCents, outcome = betCents, "push"
 		}
@@ -1681,7 +1681,7 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 	if dealerNatural && !playerNatural {
 		winCents, outcome = 0, "lose"
 	} else if dSc > 21 || pSc > dSc {
-		winCents, outcome = s.capWin(int64(math.Round(float64(betCents)*1.95))), "win"
+		winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.92))), "win"
 	} else if pSc == dSc {
 		winCents, outcome = betCents, "push"
 	}
@@ -1952,7 +1952,7 @@ func (s *Server) handleChickenStep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mult := chickenMultiplier(diff, nextStep)
-	potCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	potCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	st := s.getSettings()
 	if nextStep >= cfg.maxSteps || (st.MaxWinEnabled && potCents >= st.MaxWinCents) {
@@ -2049,7 +2049,7 @@ func (s *Server) handleChickenCashout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mult := chickenMultiplier(diff, step)
-	winCents := s.capWin(int64(math.Round(float64(betCents) * mult)))
+	winCents := s.capWin(int64(math.Floor(float64(betCents) * mult)))
 
 	var newBal int64
 	err = tx.QueryRow(
