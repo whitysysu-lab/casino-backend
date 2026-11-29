@@ -698,10 +698,10 @@ function showOutcome(elId, bet, win, extra = "", gameId = state.currentGame) {
     haptic("tap"); playSFX("tap");
     showBanner(elId, "warn", `${prefix}Возврат ставки $${win.toFixed(2)}`);
   } else if (win > 0 && win < bet) {
-    haptic("lose"); playSFX("lose");
+    haptic("lose"); playSFX(getBal() < 0.01 ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "warn", `${prefix}Частичный возврат $${win.toFixed(2)} (-$${(bet - win).toFixed(2)})`);
   } else {
-    haptic("lose"); playSFX("lose");
+    haptic("lose"); playSFX(getBal() < 0.01 ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "lose", `${prefix}Проигрыш -$${bet.toFixed(2)}`);
   }
 }

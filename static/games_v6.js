@@ -376,7 +376,7 @@ async function animateSugarSpinV6(spinData, hitsState, labelPrefix) {
     const st = spinData.steps[i];
     if (lbl) lbl.textContent = `${labelPrefix}Каскад ${i + 1} • +${st.step_mult}×`;
     drawSugarGridV6(i === 0 ? spinData.initial_grid : spinData.steps[i - 1].next_grid, hitsState, st.exploded);
-    playSFX("win");
+    playSFX("cascade", { step: i });
     haptic("tap");
     await v6Sleep(260);
     if (st.multipliers) {
@@ -593,7 +593,7 @@ async function runPASlotCallV6(gameId, endpoint, syms, modeOverride) {
       }
       if (sp.bomb_mult > 0 && sp.base_mult > 0) {
         const gTxt = sp.global_mult ? `⚡ Глобал ${sp.global_mult}×` : `💣 Бомбы ×${sp.bomb_mult}`;
-        playSFX("bigwin");
+        playSFX(gameId === "zeus" ? "thunder" : "bigwin");
         spawnFloatTag("paBoard", `${gTxt} → ${sp.total_mult}×`);
         await v6Sleep(320);
       }
@@ -2492,25 +2492,12 @@ function mcBlockSVG(blockId, size = 62) {
   </svg>`;
 }
 
-const _mcAudioCache = {};
 function playMCSfx(kind) {
-  if (!state.soundOn) return;
-  const files = {
-    upgrade: "/static/sfx/mc_upgrade.mp3",
-    repair:  "/static/sfx/mc_repair.mp3",
-    broken:  "/static/sfx/mc_break.mp3"
-  };
-  const url = files[kind];
-  if (url) {
-    try {
-      if (!_mcAudioCache[kind]) _mcAudioCache[kind] = new Audio(url);
-      const a = _mcAudioCache[kind].cloneNode();
-      a.volume = 0.72;
-      a.play().catch(() => playSFX(kind === "broken" ? "boom" : "bigwin"));
-      return;
-    } catch {}
+  if (typeof window.playMCSfxV7 === "function") {
+    window.playMCSfxV7(kind);
+    return;
   }
-  playSFX(kind === "hit" ? "tick" : (kind === "ore" ? "win" : "tap"));
+  playSFX(kind === "broken" ? "boom" : (kind === "upgrade" ? "bigwin" : "tick"));
 }
 
 let mcBusy = false;
@@ -2895,7 +2882,7 @@ async function playPvPDuelAnimationV6(roomObj) {
   await v6Sleep(650);
   pvpActiveRoom.state = "finished";
   renderPvPDuelStageV6();
-  playSFX(pvpActiveRoom.i_won ? "bigwin" : "lose");
+  playSFX(pvpActiveRoom.i_won ? "bigwin" : (getBal() < 0.01 ? "zero_balance" : "lose"), { gain: 0.95 });
   haptic(pvpActiveRoom.i_won ? "win" : "lose");
   if (typeof fetchMe === "function") fetchMe().catch(() => {});
 }
