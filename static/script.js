@@ -30,7 +30,15 @@ const GAMES = [
   { id: "rps", name: "КНБ", desc: "Камень-Ножницы-Бумага", cat: "arcade" },
   { id: "penalty", name: "Пенальти", desc: "Забей гол вратарю", cat: "arcade" },
   { id: "scratch", name: "Скретч-карта", desc: "Сотри 3 одинаковых", cat: "arcade" },
-  { id: "dice7", name: "2 Кубика", desc: "Больше / Меньше 7", cat: "table" }
+  { id: "dice7", name: "2 Кубика", desc: "Больше / Меньше 7", cat: "table" },
+  { id: "sweetbonanza", name: "Sweet Bonanza", desc: "6×5 • Бомбы до 100x • Бонуска", cat: "top", badge: "BONUS" },
+  { id: "zeus", name: "Zeus Olympus", desc: "Молнии до 250x • Покупка бонуски", cat: "top", badge: "BONUS" },
+  { id: "doghouse", name: "The Dog House", desc: "Липкие Wild 2x/3x • Бонуска", cat: "top", badge: "NEW" },
+  { id: "race", name: "Street Chase", desc: "2 машины + Полиция • Общий раунд", cat: "top", badge: "LIVE" },
+  { id: "pvp", name: "PvP Арена", desc: "Дуэли с реальными игроками", cat: "top", badge: "PVP" },
+  { id: "cryptomines", name: "Crypto Mines", desc: "Токены vs Рагпулы • 5×5", cat: "arcade", badge: "NEW" },
+  { id: "cryptomerge", name: "Crypto Merge", desc: "Слияние токенов до 85x", cat: "arcade", badge: "NEW" },
+  { id: "minecraft", name: "Minecraft", desc: "Кирка: апгрейд и верстак", cat: "arcade", badge: "HIT" }
 ];
 
 const GAME_RULES = {
@@ -184,6 +192,62 @@ const GAME_RULES = {
     rtp: "RTP 91.7%",
     steps: [
       "<strong>Бросок 2 кубиков:</strong> угадайте сумму — Меньше 7 (<b>2.20x</b>), Больше 7 (<b>2.20x</b>), Ровно 7 (<b>5.50x</b>) или Дубль (<b>5.50x</b>)."
+    ]
+  },
+  sweetbonanza: {
+    rtp: "RTP 95.0%",
+    steps: [
+      "<strong>Поле 6×5:</strong> выигрывают любые 8+ одинаковых символов на экране (Pay Anywhere) с каскадами.",
+      "<strong>Бонуска:</strong> включите <b>2× Шанс</b> (+25% к ставке) или нажмите <b>Купить бонуску (50×)</b> для 10 Free Spins с бомбами до <b>100×</b>."
+    ]
+  },
+  zeus: {
+    rtp: "RTP 95.0%",
+    steps: [
+      "<strong>Gates of Olympus 6×5:</strong> 8+ символов в любом месте дают каскад и вызывают молнии-множители.",
+      "<strong>Накопительный множитель:</strong> во время 10 Free Spins все выпавшие молнии суммируются в глобальный множитель до <b>250×</b>."
+    ]
+  },
+  doghouse: {
+    rtp: "RTP 95.2%",
+    steps: [
+      "<strong>5×3, 20 линий:</strong> собирайте комбинации от 3 символов слева направо.",
+      "<strong>Липкие Wild-будки:</strong> на барабанах 2–4 выпадают будки <b>2×</b> и <b>3×</b>, которые прилипают на все 9 Free Spins."
+    ]
+  },
+  race: {
+    rtp: "RTP 94.5%",
+    steps: [
+      "<strong>Синхронный заезд:</strong> все игроки ставят на один общий заезд в реальном времени.",
+      "<strong>3 исхода:</strong> Красный спорткар (<b>2.35×</b>), Зелёный спорткар (<b>2.35×</b>) или <b>Полиция задержит</b> обоих (<b>4.80×</b>)."
+    ]
+  },
+  pvp: {
+    rtp: "Комиссия 5%",
+    steps: [
+      "<strong>Игра против людей:</strong> создайте комнату (Монетка, Кубики или КНБ) или зайдите в открытую комнату другого игрока.",
+      "<strong>Выплата 1.90×:</strong> победитель дуэли мгновенно забирает банк."
+    ]
+  },
+  cryptomines: {
+    rtp: "RTP 94.0%",
+    steps: [
+      "<strong>5×5 Крипто-поле:</strong> открывайте токены (BTC, ETH, TON, SOL) и избегайте Рагпулов.",
+      "<strong>Кэшаут:</strong> заберите выигрыш в любой момент после первого открытого токена."
+    ]
+  },
+  cryptomerge: {
+    rtp: "RTP 94.5%",
+    steps: [
+      "<strong>Слияние токенов:</strong> объединяйте монеты от <b>DOGE</b> до <b>WHALE (85×)</b>.",
+      "<strong>Риск:</strong> с каждым уровнем множитель растёт, но неудачное слияние сжигает ставку."
+    ]
+  },
+  minecraft: {
+    rtp: "RTP 94.0%",
+    steps: [
+      "<strong>Кирка ломает блоки:</strong> вы начинаете с <b>Деревянной кирки</b> (прочность 6/6) — каждый разбитый блок приносит деньги по своей ценности (от Земли до Алмаза).",
+      "<strong>Апгрейд и Верстак:</strong> попадание на <b>Блок апгрейда ⬆️</b> улучшает кирку (Деревянная → Каменная → Железная → Золотая → Алмазная → Незеритовая <b>15×</b>), а <b>Верстак 🛠️</b> полностью чинит прочность. Игра заканчивается, когда кирка ломается — вся добыча остаётся у вас!"
     ]
   }
 };
@@ -425,6 +489,7 @@ function cleanupLoops() {
   timers.rafs.forEach(id => cancelAnimationFrame(id));
   timers.rafs.clear();
 
+  if (typeof cleanupV6 === "function") cleanupV6();
   if (crashRuntime) {
     crashRuntime.flying = false;
     crashRuntime = null;
@@ -1048,6 +1113,11 @@ function openGame(game) {
   const maxBetTxt = state.limits.max_bet_enabled !== false ? `макс $${state.limits.max_bet}` : "без лимита";
   const maxAttr = state.limits.max_bet_enabled !== false ? `max="${state.limits.max_bet}"` : "";
   const maxWinTxt = state.limits.max_win_enabled !== false ? `$${state.limits.max_win}` : "без лимита";
+
+  if (typeof openGameV6 === "function" && openGameV6(game, box, histHtml, maxBetTxt, maxAttr, maxWinTxt)) {
+    renderGameHistory(game);
+    return;
+  }
 
   if (game === "slots") {
     box.innerHTML = `

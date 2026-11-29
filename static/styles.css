@@ -1225,3 +1225,307 @@ nav {
   background: var(--volt);
   box-shadow: 0 2px 10px rgba(0, 231, 1, 0.6);
 }
+
+
+/* ==========================================================================
+   T CASINO v6.0 — ANIMATIONS, BONUS SLOTS, MULTIPLAYER, PvP & NEW GAMES
+   ========================================================================== */
+
+/* --- Sugar Rush Enhanced Animations --- */
+@keyframes srShockwave {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 231, 1, 0.85); }
+  50% { transform: scale(1.12); box-shadow: 0 0 18px 4px rgba(253, 224, 71, 0.75); }
+  100% { transform: scale(0.15) rotate(24deg); opacity: 0; }
+}
+@keyframes srFloatUp {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.7); }
+  25% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+}
+@keyframes bigWinPop {
+  0% { opacity: 0; transform: scale(0.6); }
+  45% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.sr-board { position: relative; overflow: hidden; }
+.sr-cell.fx-burst {
+  animation: srShockwave 0.42s cubic-bezier(.22,.9,.32,1) forwards;
+  border-color: #fde047 !important;
+  z-index: 4;
+}
+.sr-float-tag {
+  position: absolute; left: 50%; top: 44%; z-index: 25;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(9, 13, 20, 0.92); border: 1.5px solid #00e701;
+  color: #00e701; font-family: var(--font-mono); font-weight: 800; font-size: 14px;
+  pointer-events: none; animation: srFloatUp 0.95s ease-out forwards;
+  box-shadow: 0 6px 20px rgba(0, 231, 1, 0.35);
+}
+.slot-bigwin-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  background: rgba(7, 10, 18, 0.82); backdrop-filter: blur(6px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; animation: bigWinPop 0.35s ease;
+  pointer-events: none;
+}
+.slot-bigwin-overlay .bw-title {
+  font-size: 22px; font-weight: 900; letter-spacing: 1px;
+  background: linear-gradient(135deg, #fde047, #00e701); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.slot-bigwin-overlay .bw-val {
+  font-family: var(--font-mono); font-size: 28px; font-weight: 900; color: #fff; margin-top: 4px;
+}
+
+/* --- Unified Bonus Controls Bar (2x Ante + Bonus Buy) --- */
+.bonus-bar {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px;
+}
+.bonus-pill {
+  padding: 9px 8px; border-radius: 10px;
+  background: var(--card-2); border: 1px solid var(--border-hi);
+  color: #cbd5e1; font-size: 11px; font-weight: 800; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  transition: 0.15s;
+}
+.bonus-pill.ante-on {
+  border-color: var(--volt); background: rgba(0, 231, 1, 0.14); color: var(--volt);
+}
+.bonus-pill.buy-btn {
+  border-color: rgba(245, 185, 66, 0.55); background: rgba(245, 185, 66, 0.14); color: var(--gold);
+}
+.bonus-pill small { font-family: var(--font-mono); font-size: 9.5px; opacity: 0.85; }
+.fs-banner {
+  background: linear-gradient(90deg, rgba(245,185,66,0.2), rgba(0,231,1,0.18));
+  border: 1px solid var(--gold); border-radius: 10px;
+  padding: 7px 10px; margin-bottom: 8px;
+  display: none; justify-content: space-between; align-items: center;
+  font-size: 12px; font-weight: 800; color: #fde047;
+}
+.fs-banner.show { display: flex; }
+
+/* --- 6x5 Slots (Sweet Bonanza & Zeus) & 5x3 (Dog House) --- */
+.slot65-grid {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+}
+.slot53-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+}
+.slot-tile {
+  aspect-ratio: 1; border-radius: 9px;
+  background: var(--card-2); border: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 800; position: relative; transition: transform 0.2s, border-color 0.2s;
+}
+.slot-tile.hit {
+  border-color: var(--volt); background: rgba(0, 231, 1, 0.18);
+  transform: scale(1.06); box-shadow: 0 0 12px rgba(0, 231, 1, 0.35);
+}
+.slot-tile.wild-sticky {
+  border-color: var(--gold); background: linear-gradient(145deg, rgba(245,185,66,0.28), rgba(146,64,14,0.35));
+}
+.slot-tile .wild-x {
+  position: absolute; bottom: 2px; right: 3px;
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 900;
+  background: #00e701; color: #041506; padding: 1px 4px; border-radius: 4px;
+}
+.bombs-strip {
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 26px; margin-top: 8px;
+}
+.bomb-chip {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 900;
+  padding: 3px 9px; border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+}
+
+/* --- Dual Bet Multiplayer Crash --- */
+.dual-crash-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+}
+@media (max-width: 360px) { .dual-crash-grid { grid-template-columns: 1fr; } }
+.crash-slot-card {
+  background: var(--card-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 9px;
+}
+.crash-slot-card.active-bet { border-color: var(--volt); }
+.crash-slot-title {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; font-weight: 800; color: var(--muted); margin-bottom: 6px;
+}
+.crash-slot-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 7px; }
+.crash-slot-inputs input { padding: 7px 6px; font-size: 12px; }
+.mp-feed {
+  margin-top: 10px; max-height: 145px; overflow-y: auto;
+  background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 6px 9px;
+}
+.mp-feed-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11.5px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.mp-feed-row:last-child { border-bottom: none; }
+
+/* --- Plinko Big/Small --- */
+.plinko-buckets-dyn {
+  display: grid; gap: 2px; margin-top: 5px;
+}
+.plinko-buckets-dyn .plinko-b {
+  font-size: 8.5px; padding: 4px 1px; border-radius: 5px; text-align: center;
+}
+
+/* --- Penalty Pro 9-Zone Goal --- */
+.goal-9 {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  padding: 12px; border-radius: 14px; margin: 10px 0;
+  background: linear-gradient(180deg, #0b2e1b 0%, #071f13 100%);
+  border: 2.5px solid #e2e8f0; border-bottom: 3px solid #22c55e;
+}
+.goal-9-btn {
+  padding: 15px 6px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06); border: 1px dashed rgba(255, 255, 255, 0.22);
+  color: #e2e8f0; font-size: 12px; font-weight: 800; cursor: pointer; transition: 0.15s;
+}
+.goal-9-btn:active { transform: scale(0.95); }
+.goal-9-btn.goal-hit { background: rgba(0, 231, 1, 0.32); border: 1.5px solid #00e701; color: #fff; }
+.goal-9-btn.keeper-save { background: rgba(244, 63, 94, 0.35); border: 1.5px solid #f43f5e; color: #fff; }
+.series-dots { display: flex; justify-content: center; gap: 7px; margin: 6px 0; }
+.series-dot {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--card-2); border: 1px solid var(--border-hi);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
+}
+.series-dot.ok { background: var(--volt); color: #041506; border-color: var(--volt); }
+.series-dot.miss { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* --- Street Chase Race Track --- */
+.race-track {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: #0d1118; border: 1px solid var(--border-hi);
+  padding: 12px 10px; margin: 8px 0;
+}
+.race-lane {
+  position: relative; height: 36px; margin: 7px 0;
+  background: #171e2b; border-radius: 8px;
+  border-top: 1px dashed rgba(255,255,255,0.12);
+  border-bottom: 1px dashed rgba(255,255,255,0.12);
+  display: flex; align-items: center;
+}
+.race-finish {
+  position: absolute; right: 10px; top: 0; bottom: 0; width: 6px;
+  background: repeating-linear-gradient(180deg, #fff 0 6px, #09090b 6px 12px);
+  opacity: 0.7;
+}
+.race-car {
+  position: absolute; left: 2%; font-size: 20px; font-weight: 900;
+  transition: left 0.16s linear; z-index: 2; white-space: nowrap;
+}
+@keyframes sirenFlash {
+  0%, 100% { box-shadow: inset 0 0 28px rgba(239, 68, 68, 0.55); border-color: #ef4444; }
+  50% { box-shadow: inset 0 0 28px rgba(59, 130, 246, 0.65); border-color: #3b82f6; }
+}
+.race-track.busted { animation: sirenFlash 0.45s infinite; }
+
+/* --- Crypto Merge Arena --- */
+.merge-ladder {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0;
+}
+.merge-tier-box {
+  padding: 7px 4px; border-radius: 9px; text-align: center;
+  background: var(--card-2); border: 1px solid var(--border);
+  font-size: 10px; font-weight: 800; color: var(--muted);
+}
+.merge-tier-box.cur {
+  border-color: var(--volt); background: rgba(0, 231, 1, 0.16); color: #fff;
+  box-shadow: 0 0 12px rgba(0, 231, 1, 0.25);
+}
+.merge-tier-box.passed { border-color: rgba(0, 231, 1, 0.35); color: #34d399; }
+
+/* --- Minecraft Vertical Mine --- */
+.mc-mine { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.mc-row { display: grid; grid-template-columns: 76px repeat(4, 1fr); gap: 5px; align-items: center; }
+.mc-row-lbl { font-family: var(--font-mono); font-size: 10px; font-weight: 800; color: var(--muted); }
+.mc-row.active-layer .mc-row-lbl { color: var(--volt); }
+.mc-block {
+  height: 40px; border-radius: 7px; border: 1.5px solid #2e394f;
+  background: #1b2230; color: #e2e8f0; font-size: 16px; font-weight: 900; cursor: pointer;
+}
+.mc-row.active-layer .mc-block { border-color: var(--volt); background: #182b24; }
+.mc-block.ore { background: #0d2b24; border-color: #38bdf8; }
+.mc-block.creeper { background: #3b111c; border-color: #f43f5e; }
+
+/* --- PvP Rooms --- */
+.pvp-room-card {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px; border-radius: 11px; margin-bottom: 7px;
+  background: var(--card-2); border: 1px solid var(--border-hi);
+}
+
+
+/* --- Minecraft Pickaxe Block Breaker (v6.1) --- */
+.mc-stage {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #101722 0%, #0b1119 100%);
+  border: 1px solid var(--border-hi); border-radius: 15px; padding: 12px;
+}
+.mc-hud { display: flex; flex-direction: column; gap: 8px; }
+.mc-pick-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mc-pick-badge {
+  font-size: 11.5px; font-weight: 800; padding: 4px 9px; border-radius: 8px;
+  background: rgba(255,255,255,0.04); border: 1.5px solid #b45309;
+}
+.mc-loot-val {
+  font-family: var(--font-mono); font-size: 18px; font-weight: 900; color: var(--volt);
+}
+.mc-dur-lbl {
+  display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px;
+}
+.mc-dur-bar {
+  height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
+}
+.mc-dur-fill { height: 100%; border-radius: 999px; background: var(--volt); transition: width 0.2s ease, background 0.2s ease; }
+
+.mc-arena {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 18px 8px; margin: 10px 0 8px;
+  background: radial-gradient(circle at 50% 50%, rgba(56,189,248,0.08), transparent 70%);
+  border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);
+}
+.mc-pickaxe-actor { font-size: 46px; transform-origin: bottom right; user-select: none; }
+@keyframes pickSwing {
+  0% { transform: rotate(0deg); }
+  35% { transform: rotate(-42deg) scale(1.1); }
+  75% { transform: rotate(18deg) scale(1.05); }
+  100% { transform: rotate(0deg); }
+}
+.mc-pickaxe-actor.swing { animation: pickSwing 0.26s ease-out; }
+
+.mc-active-block {
+  min-width: 150px; padding: 14px 16px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 2px solid #334155; background: #1b2230; text-align: center;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+.mc-blk-ico { font-size: 32px; line-height: 1; }
+.mc-blk-name { font-size: 11.5px; font-weight: 800; color: #f8fafc; }
+.mcb-dirt { background: #3f2818; border-color: #78350f; }
+.mcb-stone { background: #27303f; border-color: #64748b; }
+.mcb-coal { background: #181c24; border-color: #475569; }
+.mcb-iron { background: #2d3540; border-color: #cbd5e1; }
+.mcb-gold { background: #42300b; border-color: #facc15; }
+.mcb-diamond { background: #0c3547; border-color: #38bdf8; box-shadow: 0 0 18px rgba(56,189,248,0.35); }
+.mcb-obsidian { background: #261238; border-color: #9333ea; }
+.mcb-upgrade { background: linear-gradient(135deg, #422006, #b45309); border-color: #fde047; box-shadow: 0 0 22px rgba(253,224,71,0.45); }
+.mcb-workbench { background: linear-gradient(135deg, #064e3b, #059669); border-color: #00e701; box-shadow: 0 0 22px rgba(0,231,1,0.4); }
+.mc-active-block.broken-flash { border-color: #f43f5e !important; box-shadow: 0 0 24px rgba(244,63,94,0.55); }
+
+.mc-trail {
+  display: flex; gap: 5px; overflow-x: auto; padding-top: 6px; min-height: 28px;
+  scrollbar-width: none;
+}
+.mc-trail::-webkit-scrollbar { display: none; }
+.mc-chip {
+  flex-shrink: 0; font-family: var(--font-mono); font-size: 10px; font-weight: 800;
+  padding: 3px 7px; border-radius: 6px; background: var(--card-2); border: 1px solid var(--border); color: #cbd5e1;
+}
+.mc-chip.upgrade { border-color: #fde047; color: #fde047; background: rgba(253,224,71,0.14); }
+.mc-chip.repair { border-color: #00e701; color: #00e701; background: rgba(0,231,1,0.14); }
+.mc-chip.broken { border-color: #f43f5e; color: #fb7185; background: rgba(244,63,94,0.18); }

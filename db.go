@@ -116,6 +116,45 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 			crash_step INTEGER NOT NULL,
 			active INTEGER NOT NULL DEFAULT 1
 		);`,
+		`CREATE TABLE IF NOT EXISTS cryptomines_games (
+			user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+			bet_cents BIGINT NOT NULL CHECK (bet_cents > 0),
+			mines_count INTEGER NOT NULL,
+			mines TEXT NOT NULL,
+			revealed TEXT NOT NULL DEFAULT '[]',
+			multiplier DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+			active INTEGER NOT NULL DEFAULT 1
+		);`,
+		`CREATE TABLE IF NOT EXISTS cryptomerge_games (
+			user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+			bet_cents BIGINT NOT NULL CHECK (bet_cents > 0),
+			tier INTEGER NOT NULL DEFAULT 1,
+			multiplier DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+			active INTEGER NOT NULL DEFAULT 1
+		);`,
+		`CREATE TABLE IF NOT EXISTS penalty_games (
+			user_id BIGINT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+			bet_cents BIGINT NOT NULL CHECK (bet_cents > 0),
+			step INTEGER NOT NULL DEFAULT 0,
+			max_steps INTEGER NOT NULL DEFAULT 5,
+			multiplier DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+			history TEXT NOT NULL DEFAULT '[]',
+			active INTEGER NOT NULL DEFAULT 1
+		);`,
+		`CREATE TABLE IF NOT EXISTS pvp_rooms (
+			id BIGSERIAL PRIMARY KEY,
+			game_type TEXT NOT NULL,
+			creator_id BIGINT NOT NULL,
+			creator_name TEXT NOT NULL DEFAULT 'Игрок',
+			opponent_id BIGINT NOT NULL DEFAULT 0,
+			opponent_name TEXT NOT NULL DEFAULT '',
+			bet_cents BIGINT NOT NULL CHECK (bet_cents > 0),
+			winner_id BIGINT NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'open',
+			result_detail TEXT NOT NULL DEFAULT '',
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_pvp_rooms_status ON pvp_rooms (status, id DESC);`,
 		`CREATE TABLE IF NOT EXISTS staff (
 			user_id BIGINT PRIMARY KEY,
 			role_name TEXT NOT NULL DEFAULT 'Модератор',

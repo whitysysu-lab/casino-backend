@@ -24,6 +24,8 @@ type Server struct {
 	crashCache sync.Map
 	settingsMu sync.RWMutex
 	settings   RuntimeSettings
+	mpCrash    *GlobalCrashHub
+	mpRace     *GlobalRaceHub
 }
 
 func (s *Server) runAsync(fn func()) {
@@ -214,6 +216,34 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/play/chicken/step", s.handleChickenStep)
 	mux.HandleFunc("POST /api/play/chicken/cashout", s.handleChickenCashout)
 
+	// v6.0: Новые слоты (бонуски, 2x Ante, Bonus Buy)
+	mux.HandleFunc("POST /api/play/sweetbonanza", s.handlePlaySweetBonanza)
+	mux.HandleFunc("POST /api/play/zeus", s.handlePlayZeus)
+	mux.HandleFunc("POST /api/play/doghouse", s.handlePlayDogHouse)
+
+	// v6.0: Crypto Mines, Crypto Merge, Minecraft, Пенальти Pro
+	mux.HandleFunc("POST /api/play/cryptomines/start", s.handleCryptoMinesStart)
+	mux.HandleFunc("POST /api/play/cryptomines/reveal", s.handleCryptoMinesReveal)
+	mux.HandleFunc("POST /api/play/cryptomines/cashout", s.handleCryptoMinesCashout)
+	mux.HandleFunc("POST /api/play/cryptomerge/start", s.handleCryptoMergeStart)
+	mux.HandleFunc("POST /api/play/cryptomerge/fuse", s.handleCryptoMergeFuse)
+	mux.HandleFunc("POST /api/play/cryptomerge/cashout", s.handleCryptoMergeCashout)
+	mux.HandleFunc("POST /api/play/minecraft", s.handlePlayMinecraft)
+	mux.HandleFunc("POST /api/play/penalty_series/start", s.handlePenaltySeriesStart)
+	mux.HandleFunc("POST /api/play/penalty_series/kick", s.handlePenaltySeriesKick)
+	mux.HandleFunc("POST /api/play/penalty_series/cashout", s.handlePenaltySeriesCashout)
+
+	// v6.0: Общий синхронный Краш (2 ставки), Гонки 2 машин + Полиция, PvP-комнаты
+	mux.HandleFunc("GET /api/mp/crash/state", s.handleMPCrashState)
+	mux.HandleFunc("POST /api/mp/crash/bet", s.handleMPCrashBet)
+	mux.HandleFunc("POST /api/mp/crash/cashout", s.handleMPCrashCashout)
+	mux.HandleFunc("GET /api/mp/race/state", s.handleMPRaceState)
+	mux.HandleFunc("POST /api/mp/race/bet", s.handleMPRaceBet)
+	mux.HandleFunc("GET /api/pvp/list", s.handlePvPList)
+	mux.HandleFunc("POST /api/pvp/create", s.handlePvPCreate)
+	mux.HandleFunc("POST /api/pvp/join", s.handlePvPJoin)
+	mux.HandleFunc("POST /api/pvp/cancel", s.handlePvPCancel)
+
 	// Админ-панель и персонал
 	mux.HandleFunc("GET /api/admin/overview", s.handleAdminOverview)
 	mux.HandleFunc("POST /api/admin/balance", s.handleAdminBalance)
@@ -257,7 +287,11 @@ func main() {
 		pool:       pool,
 		httpClient: &http.Client{Timeout: 10 * time.Second},
 		limiter:    newRateLimiter(),
+		mpCrash:    newGlobalCrashHub(),
+		mpRace:     newGlobalRaceHub(),
 	}
+	go srv.startGlobalCrashLoop(rootCtx)
+	go srv.startGlobalRaceLoop(rootCtx)
 	loadStCtx, cancelSt := context.WithTimeout(rootCtx, 10*time.Second)
 	srv.loadRuntimeSettings(loadStCtx)
 	cancelSt()

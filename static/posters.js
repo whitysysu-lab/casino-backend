@@ -250,6 +250,100 @@ const POSTER_THEMES = {
         <rect x="-24" y="-24" width="48" height="48" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
         <circle cx="-10" cy="-10" r="4" fill="#0f172a"/><circle cx="0" cy="0" r="4" fill="#0f172a"/><circle cx="10" cy="10" r="4" fill="#0f172a"/>
       </g>`
+  },
+  sweetbonanza: {
+    bg1: "#4c0519", bg2: "#ec4899", glow: "#f472b6", accent: "#fde047",
+    art: `
+      <circle cx="48" cy="70" r="22" fill="#f43f5e" stroke="#fecdd3" stroke-width="2.5"/>
+      <circle cx="132" cy="74" r="20" fill="#a855f7" stroke="#e9d5ff" stroke-width="2.5"/>
+      <circle cx="54" cy="134" r="18" fill="#4ade80" stroke="#bbf7d0" stroke-width="2"/>
+      <g transform="translate(96,102)">
+        <circle r="30" fill="#09090b" stroke="#fde047" stroke-width="3"/>
+        <text x="0" y="7" text-anchor="middle" font-size="18" font-weight="900" fill="#fde047" font-family="monospace">100x</text>
+        <path d="M0 -30 Q8 -44 20 -38" fill="none" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="22" cy="-38" r="5" fill="#fde047"/>
+      </g>`
+  },
+  zeus: {
+    bg1: "#172554", bg2: "#1d4ed8", glow: "#38bdf8", accent: "#fde047",
+    art: `
+      <g opacity="0.22" stroke="#bae6fd" stroke-width="2">
+        <line x1="34" y1="24" x2="34" y2="164"/><line x1="146" y1="24" x2="146" y2="164"/>
+      </g>
+      <circle cx="90" cy="92" r="46" fill="#0ea5e9" opacity="0.22"/>
+      <polygon points="104,24 52,98 88,98 72,162 134,82 96,82" fill="#fde047" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="110" y="122" width="46" height="22" rx="7" fill="#09090b" fill-opacity="0.78" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="133" y="137" text-anchor="middle" font-size="11" font-weight="800" fill="#38bdf8" font-family="monospace">250x</text>`
+  },
+  doghouse: {
+    bg1: "#451a03", bg2: "#d97706", glow: "#fbbf24", accent: "#fef08a",
+    art: `
+      <g transform="translate(90,98)">
+        <polygon points="0,-54 56,-12 44,-12 44,44 -44,44 -44,-12 -56,-12" fill="#92400e" stroke="#fde68a" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M-20 44 V10 A20 20 0 0 1 20 10 V44 Z" fill="#1c1917"/>
+        <circle cx="0" cy="14" r="14" fill="#fbbf24"/>
+        <circle cx="-5" cy="12" r="2.5" fill="#09090b"/><circle cx="5" cy="12" r="2.5" fill="#09090b"/>
+        <rect x="-26" y="-32" width="52" height="18" rx="6" fill="#00e701"/>
+        <text x="0" y="-19" text-anchor="middle" font-size="10" font-weight="900" fill="#041506">WILD 3x</text>
+      </g>`
+  },
+  cryptomines: {
+    bg1: "#042f2e", bg2: "#0d9488", glow: "#2dd4bf", accent: "#fde047",
+    art: `
+      <g transform="translate(26,38)">
+        <rect x="0" y="0" width="38" height="38" rx="9" fill="#0f172a" stroke="#14b8a6" stroke-width="1.8"/>
+        <text x="19" y="25" text-anchor="middle" font-size="16" font-weight="900" fill="#fbbf24">₿</text>
+        <rect x="45" y="0" width="38" height="38" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+        <text x="64" y="25" text-anchor="middle" font-size="16" font-weight="900" fill="#38bdf8">Ξ</text>
+        <rect x="90" y="0" width="38" height="38" rx="9" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+        <rect x="0" y="45" width="38" height="38" rx="9" fill="#3f131b" stroke="#f43f5e" stroke-width="1.8"/>
+        <text x="19" y="69" text-anchor="middle" font-size="15" font-weight="900" fill="#fb7185">RUG</text>
+        <rect x="45" y="45" width="38" height="38" rx="9" fill="#0f172a" stroke="#2dd4bf" stroke-width="1.8"/>
+        <text x="64" y="70" text-anchor="middle" font-size="15" font-weight="900" fill="#2dd4bf">TON</text>
+        <rect x="90" y="45" width="38" height="38" rx="9" fill="#0f172a" stroke="#a855f7" stroke-width="1.8"/>
+        <text x="109" y="70" text-anchor="middle" font-size="15" font-weight="900" fill="#c084fc">SOL</text>
+      </g>`
+  },
+  cryptomerge: {
+    bg1: "#1e1b4b", bg2: "#6d28d9", glow: "#a855f7", accent: "#fde047",
+    art: `
+      <g transform="translate(90,94)">
+        <circle cx="-30" cy="0" r="24" fill="#38bdf8" fill-opacity="0.85" stroke="#bae6fd" stroke-width="2.5"/>
+        <circle cx="30" cy="0" r="24" fill="#a855f7" fill-opacity="0.85" stroke="#e9d5ff" stroke-width="2.5"/>
+        <circle cx="0" cy="0" r="22" fill="#f59e0b" stroke="#fef08a" stroke-width="3"/>
+        <text x="0" y="7" text-anchor="middle" font-size="20" font-weight="900" fill="#1c1002">₿</text>
+      </g>`
+  },
+  race: {
+    bg1: "#09090b", bg2: "#dc2626", glow: "#3b82f6", accent: "#fde047",
+    art: `
+      <rect x="0" y="44" width="180" height="104" fill="#111827" opacity="0.72"/>
+      <line x1="12" y1="96" x2="168" y2="96" stroke="#fde047" stroke-width="3" stroke-dasharray="14 10" opacity="0.7"/>
+      <rect x="28" y="60" width="54" height="22" rx="7" fill="#ef4444" stroke="#fecaca" stroke-width="2"/>
+      <rect x="64" y="108" width="54" height="22" rx="7" fill="#00e701" stroke="#bbf7d0" stroke-width="2"/>
+      <rect x="116" y="60" width="44" height="18" rx="5" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+      <circle cx="132" cy="69" r="4" fill="#ef4444"/><circle cx="144" cy="69" r="4" fill="#3b82f6"/>`
+  },
+  minecraft: {
+    bg1: "#14532d", bg2: "#16a34a", glow: "#4ade80", accent: "#38bdf8",
+    art: `
+      <g transform="translate(46,44)">
+        <rect x="0" y="0" width="88" height="24" fill="#22c55e" stroke="#052e16" stroke-width="2.5"/>
+        <rect x="0" y="24" width="88" height="64" fill="#78350f" stroke="#052e16" stroke-width="2.5"/>
+        <rect x="16" y="38" width="16" height="16" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+        <rect x="54" y="52" width="18" height="18" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+        <rect x="34" y="64" width="14" height="14" fill="#fde047"/>
+      </g>`
+  },
+  pvp: {
+    bg1: "#312e81", bg2: "#e11d48", glow: "#fb7185", accent: "#fde047",
+    art: `
+      <g transform="translate(90,94)">
+        <line x1="-38" y1="36" x2="38" y2="-36" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/>
+        <line x1="38" y1="36" x2="-38" y2="-36" stroke="#fde047" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="18" fill="#09090b" stroke="#00e701" stroke-width="3"/>
+        <text x="0" y="5" text-anchor="middle" font-size="11" font-weight="900" fill="#00e701">VS</text>
+      </g>`
   }
 };
 

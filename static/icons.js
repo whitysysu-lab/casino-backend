@@ -71,7 +71,15 @@ const SVG_ICONS = {
   ring: `<circle cx="12" cy="14" r="6" fill="none" stroke="url(#gGold)" stroke-width="2.4"/><polygon points="12,3 15.5,6.5 12,9.5 8.5,6.5" fill="url(#gCyan)"/>`,
   medalGold: `<circle cx="12" cy="14" r="6.5" fill="url(#gGold)" stroke="#fef08a" stroke-width="1.3"/><path d="M9 3l3 5 3-5" fill="none" stroke="#ef4444" stroke-width="2.2"/><text x="12" y="16.8" text-anchor="middle" font-size="8" font-weight="900" fill="#78350f">1</text>`,
   medalSilver: `<circle cx="12" cy="14" r="6.5" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.3"/><path d="M9 3l3 5 3-5" fill="none" stroke="#3b82f6" stroke-width="2.2"/><text x="12" y="16.8" text-anchor="middle" font-size="8" font-weight="900" fill="#1e293b">2</text>`,
-  medalBronze: `<circle cx="12" cy="14" r="6.5" fill="#d97706" stroke="#fdba74" stroke-width="1.3"/><path d="M9 3l3 5 3-5" fill="none" stroke="#10b981" stroke-width="2.2"/><text x="12" y="16.8" text-anchor="middle" font-size="8" font-weight="900" fill="#451a03">3</text>`,
+  medalBronze: `<circle cx="12" cy="14" r="6.5" fill="#d97706" stroke="#fdba74" stroke-width="1.3"/><path d="M9 3l3 5 3-5" fill="none" stroke="#10b981" stroke-width="2.2"/><text x="12" y="16.8" text-anchor="middle" font-size="8" font-weight="900" fill="#451a03">3</text>`,,
+  sweetbonanza: `<circle cx="12" cy="13" r="7" fill="#ec4899" stroke="#fbcfe8" stroke-width="1.5"/><path d="M12 6c1-2 3-3 5-2" stroke="#fde047" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  zeus: `<polygon points="13,2 5,13 11,13 9,22 19,10 13,10" fill="#fde047" stroke="#38bdf8" stroke-width="1.2" stroke-linejoin="round"/>`,
+  doghouse: `<path d="M3 11l9-7 9 7v9H3z" fill="#d97706" stroke="#fde68a" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 20v-5a3 3 0 0 1 6 0v5" fill="#1c1917"/>`,
+  cryptomines: `<rect x="3" y="3" width="18" height="18" rx="4" fill="#0d9488" stroke="#99f6e4" stroke-width="1.5"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#fde047">₿</text>`,
+  cryptomerge: `<circle cx="9" cy="12" r="5" fill="#38bdf8"/><circle cx="15" cy="12" r="5" fill="#a855f7"/><circle cx="12" cy="12" r="3.5" fill="#fde047"/>`,
+  race: `<rect x="3" y="10" width="18" height="7" rx="2.5" fill="#ef4444" stroke="#fecaca" stroke-width="1.4"/><circle cx="7" cy="17" r="2" fill="#0f172a"/><circle cx="17" cy="17" r="2" fill="#0f172a"/><rect x="9" y="6" width="6" height="4" rx="1" fill="#3b82f6"/>`,
+  minecraft: `<rect x="3" y="3" width="18" height="6" fill="#22c55e"/><rect x="3" y="9" width="18" height="12" fill="#78350f"/><rect x="7" y="13" width="4" height="4" fill="#38bdf8"/><rect x="14" y="15" width="4" height="4" fill="#38bdf8"/>`,
+  pvp: `<path d="M5 19L19 5M5 5l14 14" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="3.5" fill="#00e701"/>`
 };
 
 function icon(name, size = 20, cls = "") {
