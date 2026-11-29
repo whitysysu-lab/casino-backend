@@ -1449,7 +1449,7 @@ function openGame(game) {
       <div class="bj-table">
         <div class="bj-table-top">
           <span class="bj-badge">ДИЛЕР • <b id="bjDealerScore">0</b></span>
-          <span class="bj-rules-pill">BJ 2.3× • Win 1.9× • Double & Surrender</span>
+          <span class="bj-rules-pill">BJ 2.3× • Win 1.9× • Double ×2</span>
         </div>
         <div class="cards-row" id="bjDealerCards"></div>
         <div class="bj-felt-divider"><span>BLACKJACK PAYS 2.3× • DEALER STANDS ON 17</span></div>
@@ -1475,8 +1475,7 @@ function openGame(game) {
           <button class="action-btn success" onclick="bjStand()">✋ Хватит</button>
         </div>
         <div class="btn-row" style="margin-top:6px;">
-          <button class="action-btn gold-btn" id="bjDoubleBtn" onclick="bjDouble()">⚡ Удвоить (×2)</button>
-          <button class="action-btn danger-soft" id="bjSurrBtn" onclick="bjSurrender()">🏳️ Сдаться (50%)</button>
+          <button class="action-btn gold-btn" id="bjDoubleBtn" onclick="bjDouble()">⚡ Удвоить ставку (×2)</button>
         </div>
       </div>
       <div id="gameResult" class="result-banner"></div>
@@ -1518,7 +1517,7 @@ function openGame(game) {
       <div class="rps-stage" id="rpsStage">
         <div class="rps-fighter-box" id="rpsYouBox">
           <div class="rps-lbl">ВЫ</div>
-          <div class="rps-hand" id="rpsYou">✊</div>
+          <div class="rps-hand" id="rpsYou">🪨</div>
         </div>
         <div class="rps-vs-mid" id="rpsCountdown">VS</div>
         <div class="rps-fighter-box" id="rpsBotBox">
@@ -1527,7 +1526,7 @@ function openGame(game) {
         </div>
       </div>
       <div class="choice-group">
-        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">✊ Камень</button>
+        <button class="choice-btn selected" id="rps-rock" onclick="setRps('rock')">🪨 Камень</button>
         <button class="choice-btn" id="rps-scissors" onclick="setRps('scissors')">✂️ Ножницы</button>
         <button class="choice-btn" id="rps-paper" onclick="setRps('paper')">📄 Бумага</button>
       </div>
@@ -3811,9 +3810,7 @@ function restoreBjUI() {
   document.getElementById("bjActionBtns").style.display = "block";
   const can2 = (g.player_hand || []).length === 2;
   const db = document.getElementById("bjDoubleBtn");
-  const sb = document.getElementById("bjSurrBtn");
   if (db) db.disabled = !can2;
-  if (sb) sb.disabled = !can2;
 }
 
 function finishBjUI(data, bet) {
@@ -3827,7 +3824,7 @@ function finishBjUI(data, bet) {
   state.activeBj = null; state.demoBj = null;
   applyBalance(data.balance);
   const pot = document.getElementById("bjPotPill"); if (pot) pot.style.display = "none";
-  const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил", surrender: "Сдача (возврат 50%)" };
+  const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
   showOutcome("gameResult", bet, data.win, map[data.outcome] || "", "blackjack");
 }
 
@@ -3989,29 +3986,6 @@ async function bjDouble() {
     const data = await apiFetch("/api/play/blackjack/double", { method: "POST", body: "{}" });
     if (reqTok !== screenToken) { applyBalance(data.balance); state.activeBj = null; return; }
     finishBjUI(data, data.bet || (state.activeBj ? state.activeBj.bet * 2 : 0));
-  } catch (e) {
-    if (reqTok === screenToken) showToast(e.message, "error");
-  } finally {
-    if (reqTok === screenToken) state.busy = false;
-  }
-}
-
-async function bjSurrender() {
-  if (state.busy) return;
-  const reqTok = screenToken;
-  try {
-    state.busy = true; haptic("tap"); playSFX("tap");
-    if (state.isDemo) {
-      const g = state.demoBj;
-      if (!g || g.player_hand.length !== 2) return;
-      const refund = +(g.bet * 0.5).toFixed(2);
-      finishBjUI({ player_hand: g.player_hand, player_score: g.player_score, dealer_hand: g.dealer_hand, dealer_score: bjCalc(g.dealer_hand), outcome: "surrender", win: refund, balance: getBal() + refund }, g.bet);
-      return;
-    }
-    const bet = state.activeBj ? state.activeBj.bet : 0;
-    const data = await apiFetch("/api/play/blackjack/surrender", { method: "POST", body: "{}" });
-    if (reqTok !== screenToken) { applyBalance(data.balance); state.activeBj = null; return; }
-    finishBjUI(data, bet);
   } catch (e) {
     if (reqTok === screenToken) showToast(e.message, "error");
   } finally {

@@ -2422,28 +2422,75 @@ async function handleMPRaceBtn(car) {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-// ==================== 11. MINECRAFT (ПРОЧНОСТЬ БЛОКОВ, ТРЕЩИНЫ, MP3-ЗВУКИ) ====================
+// ==================== 11. MINECRAFT (SVG-ГРАФИКА БЛОКОВ И КИРОК + ЛУТ НА КАЖДОМ БЛОКЕ + MP3) ====================
 
 const MC_TIERS_UI = [
-  { id: "wood",      name: "Деревянная",  mult: 1.0,  maxDur: 14, color: "#b45309", icon: "🪵" },
-  { id: "stone",     name: "Каменная",    mult: 1.6,  maxDur: 18, color: "#94a3b8", icon: "🪨" },
-  { id: "iron",      name: "Железная",    mult: 2.6,  maxDur: 22, color: "#e2e8f0", icon: "⛏️" },
-  { id: "gold",      name: "Золотая",     mult: 4.2,  maxDur: 24, color: "#facc15", icon: "🟨" },
-  { id: "diamond",   name: "Алмазная",    mult: 7.5,  maxDur: 28, color: "#38bdf8", icon: "💎" },
-  { id: "netherite", name: "Незеритовая", mult: 15.0, maxDur: 34, color: "#a855f7", icon: "🔥" }
+  { id: "wood",      name: "Деревянная",  mult: 1.0,  maxDur: 14, color: "#d97706", blade: "#b45309", hi: "#f59e0b" },
+  { id: "stone",     name: "Каменная",    mult: 1.6,  maxDur: 18, color: "#94a3b8", blade: "#64748b", hi: "#cbd5e1" },
+  { id: "iron",      name: "Железная",    mult: 2.6,  maxDur: 22, color: "#e2e8f0", blade: "#cbd5e1", hi: "#ffffff" },
+  { id: "gold",      name: "Золотая",     mult: 4.2,  maxDur: 24, color: "#facc15", blade: "#eab308", hi: "#fef08a" },
+  { id: "diamond",   name: "Алмазная",    mult: 7.5,  maxDur: 28, color: "#38bdf8", blade: "#0284c7", hi: "#7dd3fc" },
+  { id: "netherite", name: "Незеритовая", mult: 15.0, maxDur: 34, color: "#c084fc", blade: "#6b21a8", hi: "#e879f9" }
 ];
 
 const MC_BLOCKS_UI = {
-  dirt:      { ico: "🟫", cls: "mcb-dirt",      short: "Земля",    hp: 2 },
-  stone:     { ico: "🪨", cls: "mcb-stone",     short: "Камень",   hp: 3 },
-  coal:      { ico: "⬛", cls: "mcb-coal",      short: "Уголь",    hp: 3 },
-  iron:      { ico: "⛓️", cls: "mcb-iron",      short: "Железо",   hp: 4 },
-  gold:      { ico: "🟨", cls: "mcb-gold",      short: "Золото",   hp: 4 },
-  diamond:   { ico: "💎", cls: "mcb-diamond",   short: "Алмаз",    hp: 5 },
-  obsidian:  { ico: "🟪", cls: "mcb-obsidian",  short: "Обсидиан", hp: 7 },
-  upgrade:   { ico: "⬆️", cls: "mcb-upgrade",   short: "Апгрейд",  hp: 2 },
-  workbench: { ico: "🛠️", cls: "mcb-workbench", short: "Верстак",  hp: 2 }
+  dirt:      { cls: "mcb-dirt",      short: "Земля",    hp: 2 },
+  stone:     { cls: "mcb-stone",     short: "Камень",   hp: 3 },
+  coal:      { cls: "mcb-coal",      short: "Уголь",    hp: 3 },
+  iron:      { cls: "mcb-iron",      short: "Железо",   hp: 4 },
+  gold:      { cls: "mcb-gold",      short: "Золото",   hp: 4 },
+  diamond:   { cls: "mcb-diamond",   short: "Алмаз",    hp: 5 },
+  obsidian:  { cls: "mcb-obsidian",  short: "Обсидиан", hp: 7 },
+  upgrade:   { cls: "mcb-upgrade",   short: "Апгрейд",  hp: 2 },
+  workbench: { cls: "mcb-workbench", short: "Верстак",  hp: 2 }
 };
+
+function mcPickaxeSVG(tierId, size = 54) {
+  const t = MC_TIERS_UI.find(x => x.id === tierId) || MC_TIERS_UI[0];
+  return `<svg class="mc-svg-pick" width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs><filter id="pg-${t.id}" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="${t.color}" flood-opacity="0.55"/></filter></defs>
+    <g filter="url(#pg-${t.id})">
+      <rect x="12" y="44" width="8" height="8" rx="1.5" fill="#78350f"/>
+      <rect x="18" y="38" width="8" height="8" rx="1.5" fill="#92400e"/>
+      <rect x="24" y="32" width="8" height="8" rx="1.5" fill="#78350f"/>
+      <rect x="30" y="26" width="8" height="8" rx="1.5" fill="#92400e"/>
+      <rect x="36" y="20" width="8" height="8" rx="1.5" fill="#78350f"/>
+      <path d="M18 10 H44 V18 H54 V42 H46 V24 H36 V18 H18 Z" fill="${t.blade}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M21 12 H42 V16 H21 Z M48 20 H52 V38 H48 Z" fill="${t.hi}" opacity="0.85"/>
+    </g>
+  </svg>`;
+}
+
+function mcBlockSVG(blockId, size = 62) {
+  const pal = {
+    dirt:      { top: "#22c55e", left: "#92400e", right: "#78350f", ore: null },
+    stone:     { top: "#94a3b8", left: "#64748b", right: "#475569", ore: null },
+    coal:      { top: "#64748b", left: "#475569", right: "#334155", ore: "#0f172a" },
+    iron:      { top: "#94a3b8", left: "#64748b", right: "#475569", ore: "#f8fafc" },
+    gold:      { top: "#94a3b8", left: "#64748b", right: "#475569", ore: "#facc15" },
+    diamond:   { top: "#64748b", left: "#475569", right: "#334155", ore: "#38bdf8" },
+    obsidian:  { top: "#4c1d95", left: "#2e1065", right: "#1e1b4b", ore: "#a855f7" },
+    upgrade:   { top: "#38bdf8", left: "#0284c7", right: "#0369a1", ore: "#fde047" },
+    workbench: { top: "#f59e0b", left: "#b45309", right: "#78350f", ore: "#fef3c7" }
+  };
+  const p = pal[blockId] || pal.stone;
+  const ores = p.ore ? `
+    <rect x="16" y="31" width="6" height="5" rx="1" fill="${p.ore}"/>
+    <rect x="24" y="42" width="5" height="5" rx="1" fill="${p.ore}"/>
+    <rect x="38" y="34" width="6" height="5" rx="1" fill="${p.ore}"/>
+    <rect x="44" y="43" width="5" height="4" rx="1" fill="${p.ore}"/>
+    <rect x="28" y="14" width="7" height="4" rx="1" fill="${p.ore}" opacity="0.9"/>
+  ` : (blockId === "dirt" ? `<path d="M10 22 L32 33 L54 22 L54 28 L32 39 L10 28 Z" fill="#16a34a"/>` : "");
+  const badge = blockId === "upgrade"
+    ? `<path d="M32 10 L40 19 H35 V26 H29 V19 H24 Z" fill="#fde047"/>`
+    : (blockId === "workbench" ? `<path d="M22 14 H42 M32 9 V23" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>` : "");
+  return `<svg class="mc-svg-block" width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="32,6 56,19 32,32 8,19" fill="${p.top}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="8,19 32,32 32,58 8,45" fill="${p.left}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="56,19 32,32 32,58 56,45" fill="${p.right}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+    ${ores}${badge}
+  </svg>`;
+}
 
 const _mcAudioCache = {};
 function playMCSfx(kind) {
@@ -2476,7 +2523,7 @@ function renderMinecraftV6(box, histHtml) {
     <div class="mc-stage" id="mcStage">
       <div class="mc-hud">
         <div class="mc-pick-info">
-          <span class="mc-pick-badge" id="mcPickBadge" style="border-color:#b45309;color:#fbbf24;">⛏️ Деревянная • 1.0×</span>
+          <span class="mc-pick-badge" id="mcPickBadge" style="border-color:#d97706;color:#fbbf24;">Деревянная • 1.0×</span>
           <span class="mc-loot-val" id="mcLootVal">$0.00</span>
         </div>
         <div class="mc-dur-wrap">
@@ -2486,11 +2533,11 @@ function renderMinecraftV6(box, histHtml) {
       </div>
 
       <div class="mc-arena" id="mcArena">
-        <div class="mc-pickaxe-actor" id="mcPickaxe">⛏️</div>
+        <div class="mc-pickaxe-actor" id="mcPickaxe">${mcPickaxeSVG("wood", 56)}</div>
         <div class="mc-block-wrap">
           <div class="mc-active-block mcb-stone" id="mcCurBlock">
             <div class="mc-cracks" id="mcCracks"></div>
-            <span class="mc-blk-ico" id="mcCurIco">🪨</span>
+            <div class="mc-blk-ico" id="mcCurIco">${mcBlockSVG("stone", 62)}</div>
             <span class="mc-blk-name" id="mcCurName">Готов к добыче</span>
           </div>
           <div class="mc-bhp-wrap">
@@ -2501,7 +2548,7 @@ function renderMinecraftV6(box, histHtml) {
       </div>
 
       <div class="mc-trail" id="mcTrail">
-        <span style="font-size:11px;color:var(--muted);">⬆️ Апгрейд улучшает кирку • 🛠️ Верстак чинит до 100% • У каждого блока своя прочность</span>
+        <span style="font-size:11px;color:var(--muted);">Апгрейд усиливает кирку • Верстак чинит до 100% • У каждого блока свой HP</span>
       </div>
     </div>
 
@@ -2510,7 +2557,7 @@ function renderMinecraftV6(box, histHtml) {
       <button class="choice-btn ${mcTurbo?'selected':''}" id="mcSpd-turbo" onclick="setMCTurboV6(true)">⚡ TURBO</button>
     </div>
 
-    ${betControlsHTML("⛏️ ЗАПУСТИТЬ КИРКУ", "playMinecraftV6()")}
+    ${betControlsHTML("ЗАПУСТИТЬ КИРКУ", "playMinecraftV6()")}
   `;
 }
 
@@ -2596,6 +2643,9 @@ async function playMinecraftV6() {
     const bhpTxt = document.getElementById("mcBhpTxt");
 
     if (trailEl) trailEl.innerHTML = "";
+    if (lootEl) lootEl.textContent = "$0.00";
+    let curTierId = "wood";
+    if (pickEl) pickEl.innerHTML = mcPickaxeSVG("wood", 56);
     const hitDelay = mcTurbo ? 58 : 175;
 
     for (const ev of (data.events || [])) {
@@ -2608,13 +2658,12 @@ async function playMinecraftV6() {
         blkEl.className = `mc-active-block ${bUI.cls}`;
         blkEl.classList.remove("mc-shatter");
       }
-      if (icoEl) icoEl.textContent = bUI.ico;
+      if (icoEl) icoEl.innerHTML = mcBlockSVG(ev.block_id, 62);
       if (nameEl) nameEl.textContent = ev.block_name;
       if (cracksEl) cracksEl.style.opacity = "0";
       if (bhpFill) bhpFill.style.width = "100%";
       if (bhpTxt) bhpTxt.textContent = `HP блока: ${totalHP} / ${totalHP}`;
 
-      // Swing pickaxe totalHP times with progressive cracks!
       for (let h = 1; h <= totalHP; h++) {
         if (state.currentGame !== "minecraft") break;
         if (pickEl) {
@@ -2638,30 +2687,42 @@ async function playMinecraftV6() {
         }
       }
 
-      // Block broken!
       if (blkEl) blkEl.classList.add("mc-shatter");
+      const blockPay = Number(ev.payout || 0);
+      const cumWin = Number(ev.total_win || 0);
+
+      if (ev.tier_id && ev.tier_id !== curTierId) {
+        curTierId = ev.tier_id;
+        if (pickEl) pickEl.innerHTML = mcPickaxeSVG(curTierId, 56);
+      }
+
       if (ev.event === "upgrade") {
         playMCSfx("upgrade"); haptic("win");
-        spawnFloatTag("mcStage", `⬆️ ${ev.tier_name} (${ev.tier_mult}×)!`);
+        spawnFloatTag("mcStage", `АПГРЕЙД: ${ev.tier_name} (${ev.tier_mult}×)`);
       } else if (ev.event === "repair") {
         playMCSfx("repair"); haptic("win");
-        spawnFloatTag("mcStage", `🛠️ Починка 100%!`);
+        spawnFloatTag("mcStage", `ПОЧИНКА 100%`);
       } else if (ev.event === "broken") {
         playMCSfx("broken"); haptic("lose");
-        spawnFloatTag("mcStage", "💥 Кирка сломалась!");
-      } else if (ev.block_id === "diamond" || ev.block_id === "gold") {
-        playMCSfx("ore"); haptic("tap");
-        spawnFloatTag("mcStage", `${bUI.ico} +$${ev.payout.toFixed(2)}`);
+        spawnFloatTag("mcStage", blockPay > 0 ? `+$${blockPay.toFixed(2)} • Кирка сломалась!` : "Кирка сломалась!");
       } else {
-        playMCSfx("hit");
+        playMCSfx(ev.block_id === "diamond" || ev.block_id === "gold" ? "ore" : "hit");
+        if (blockPay > 0) {
+          spawnFloatTag("mcStage", `+$${blockPay.toFixed(2)}`);
+        }
       }
 
       if (badgeEl) {
-        badgeEl.textContent = `${tUI.icon} ${ev.tier_name} • ${ev.tier_mult}×`;
+        badgeEl.textContent = `${ev.tier_name} • ${ev.tier_mult}×`;
         badgeEl.style.borderColor = tUI.color;
         badgeEl.style.color = tUI.color;
       }
-      if (lootEl) lootEl.textContent = `$${Number(ev.total_win || 0).toFixed(2)}`;
+      if (lootEl) {
+        lootEl.textContent = `$${cumWin.toFixed(2)}`;
+        lootEl.classList.remove("mc-loot-pop");
+        void lootEl.offsetWidth;
+        lootEl.classList.add("mc-loot-pop");
+      }
       if (durTxt) durTxt.textContent = `${ev.durability} / ${ev.max_dur}`;
       if (durFill) {
         const pct = Math.max(0, Math.min(100, (ev.durability / Math.max(1, ev.max_dur)) * 100));
@@ -2671,11 +2732,11 @@ async function playMinecraftV6() {
       if (trailEl) {
         const chip = document.createElement("span");
         chip.className = "mc-trail-chip";
-        chip.textContent = ev.payout > 0 ? `${bUI.ico}+$${ev.payout.toFixed(2)}` : `${bUI.ico}`;
+        chip.innerHTML = `${mcBlockSVG(ev.block_id, 18)}<span>${blockPay > 0 ? `+$${blockPay.toFixed(2)}` : bUI.short}</span>`;
         trailEl.appendChild(chip);
         trailEl.scrollLeft = trailEl.scrollWidth;
       }
-      await v6Sleep(mcTurbo ? 85 : 220);
+      await v6Sleep(mcTurbo ? 90 : 230);
     }
 
     if (!state.isDemo) applyBalance(data.balance);
@@ -2688,13 +2749,15 @@ async function playMinecraftV6() {
   }
 }
 
-// ==================== 12. PvP ARENA (ЛОББИ ОЖИДАНИЯ, АНИМАЦИЯ ДУЭЛИ, ОТМЕНА И РЕВАНШ) ====================
+// ==================== 12. PvP ARENA (ФИКС НИКОВ + РЕАЛЬНЫЙ РЕВАНШ С ПОДТВЕРЖДЕНИЕМ) ====================
 
-let pvpActiveRoom = null; // { id, game_type, bet, state: 'waiting'|'animating'|'finished', opponent, i_won, payout, detail }
+let pvpActiveRoom = null; // { id, game_type, bet, state: 'waiting'|'animating'|'finished'|'rematch_waiting', opponent_id, opponent, i_won, payout, detail, rematch_id }
+let pvpIncomingRematch = null;
 
 function renderPvPArenaV6(box, histHtml) {
   window._pvpType = window._pvpType || "coinflip";
   box.innerHTML = `
+    <div id="pvpRematchBannerWrap"></div>
     <div id="pvpDuelWrap" style="display:none;"></div>
     <div id="pvpLobbyWrap">
       <div class="choice-group">
@@ -2710,8 +2773,11 @@ function renderPvPArenaV6(box, histHtml) {
     </div>
     <div id="gameResult" class="result-banner"></div>
   `;
-  if (pvpActiveRoom && pvpActiveRoom.state !== 'waiting') pvpActiveRoom = null;
+  if (pvpActiveRoom && pvpActiveRoom.state !== "waiting" && pvpActiveRoom.state !== "rematch_waiting") {
+    pvpActiveRoom = null;
+  }
   if (pvpActiveRoom) renderPvPDuelStageV6();
+  renderPvPRematchBannerV6();
   loadPvPRoomsV6();
   v6PollTimer = setInterval(loadPvPRoomsV6, 1500);
 }
@@ -2719,6 +2785,27 @@ function renderPvPArenaV6(box, histHtml) {
 function setPvPType(t) {
   window._pvpType = t;
   ["coinflip","dice","rps"].forEach(x => { const b = document.getElementById(`pvpT-${x}`); if (b) b.classList.toggle("selected", x === t); });
+}
+
+function renderPvPRematchBannerV6() {
+  const el = document.getElementById("pvpRematchBannerWrap");
+  if (!el) return;
+  const inc = pvpIncomingRematch;
+  if (!inc || inc.status !== "pending") {
+    el.innerHTML = "";
+    return;
+  }
+  const gNames = { coinflip: "🪙 Монетка", dice: "🎲 Кубики", rps: "✂️ КНБ" };
+  el.innerHTML = `
+    <div class="pvp-rematch-banner">
+      <div class="prb-title">⚔️ ${escHtml(inc.from_name)} предлагает РЕВАНШ!</div>
+      <div class="prb-sub">${gNames[inc.game_type] || inc.game_type} • Ставка $${Number(inc.bet).toFixed(2)} (выигрыш $${(inc.bet * 1.9).toFixed(2)})</div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="action-btn success" onclick="respondPvPRematchV6(${inc.id}, true)">✅ ПРИНЯТЬ</button>
+        <button class="action-btn danger-soft" onclick="respondPvPRematchV6(${inc.id}, false)">✕ ОТКЛОНИТЬ</button>
+      </div>
+    </div>
+  `;
 }
 
 function renderPvPDuelStageV6() {
@@ -2748,9 +2835,16 @@ function renderPvPDuelStageV6() {
       </div>
       <div class="pvp-wait-txt">Ожидаем второго игрока в комнате #${r.id}...</div>
     `;
-    btnsHtml = `
-      <button class="action-btn danger" onclick="cancelPvPRoomV6(${r.id})">✕ ОТМЕНИТЬ И ВЕРНУТЬ $${r.bet.toFixed(2)}</button>
+    btnsHtml = `<button class="action-btn danger" onclick="cancelPvPRoomV6(${r.id})">✕ ОТМЕНИТЬ И ВЕРНУТЬ $${r.bet.toFixed(2)}</button>`;
+  } else if (r.state === "rematch_waiting") {
+    centerHtml = `
+      <div class="pvp-radar-wrap">
+        <div class="pvp-radar-ring"></div>
+        <div class="pvp-radar-ico">⚔️</div>
+      </div>
+      <div class="pvp-wait-txt">Предложение реванша отправлено <b>${oppName}</b>... Ждём ответа</div>
     `;
+    btnsHtml = `<button class="action-btn danger" onclick="cancelPvPRematchOfferV6(${r.rematch_id})">✕ ОТМЕНИТЬ РЕВАНШ</button>`;
   } else if (r.state === "animating") {
     const animIco = r.game_type === "dice" ? `<div class="pvp-anim-dice">🎲 <span>VS</span> 🎲</div>`
       : (r.game_type === "rps" ? `<div class="pvp-anim-rps">✊ <span>VS</span> ✊</div>`
@@ -2764,9 +2858,12 @@ function renderPvPDuelStageV6() {
       </div>
       <div class="pvp-res-detail">${escHtml(r.detail || "")}</div>
     `;
+    const rematchBtn = r.opponent_id
+      ? `<button class="action-btn success" onclick="offerPvPRematchV6()">⚔️ РЕВАНШ ($${r.bet.toFixed(2)})</button>`
+      : "";
     btnsHtml = `
       <div class="btn-row">
-        <button class="action-btn success" onclick="rematchPvPV6()">⚔️ РЕВАНШ ($${r.bet.toFixed(2)})</button>
+        ${rematchBtn}
         <button class="action-btn" onclick="leavePvPStageV6()">← В ЛОББИ</button>
       </div>
     `;
@@ -2775,7 +2872,7 @@ function renderPvPDuelStageV6() {
   wrap.innerHTML = `
     <div class="pvp-duel-stage">
       <div class="pvp-duel-top">
-        <span>${gNames[r.game_type] || r.game_type} • Комната #${r.id}</span>
+        <span>${gNames[r.game_type] || r.game_type}${r.id ? ` • Комната #${r.id}` : ""}</span>
         <span style="color:var(--gold);font-family:var(--font-mono);">Банк $${potWin.toFixed(2)}</span>
       </div>
       <div class="pvp-versus-row">
@@ -2804,25 +2901,62 @@ async function playPvPDuelAnimationV6(roomObj) {
 }
 
 function leavePvPStageV6() {
+  if (pvpIncomingRematch && pvpIncomingRematch.status === "pending") {
+    apiFetch("/api/pvp/rematch/respond", { method: "POST", body: JSON.stringify({ rematch_id: pvpIncomingRematch.id, accept: false }) }).catch(() => {});
+    pvpIncomingRematch = null;
+    renderPvPRematchBannerV6();
+  }
   pvpActiveRoom = null;
   renderPvPDuelStageV6();
   loadPvPRoomsV6();
 }
 
-async function rematchPvPV6() {
-  if (!pvpActiveRoom) return;
-  const gt = pvpActiveRoom.game_type;
-  const bet = pvpActiveRoom.bet;
-  window._pvpType = gt;
-  pvpActiveRoom = null;
+async function offerPvPRematchV6() {
+  if (!pvpActiveRoom || !pvpActiveRoom.opponent_id) return;
   try {
-    const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: gt, bet }) });
+    const d = await apiFetch("/api/pvp/rematch/offer", {
+      method: "POST",
+      body: JSON.stringify({
+        opponent_id: pvpActiveRoom.opponent_id,
+        game_type: pvpActiveRoom.game_type,
+        bet: pvpActiveRoom.bet
+      })
+    });
+    pvpActiveRoom = { ...pvpActiveRoom, state: "rematch_waiting", rematch_id: d.rematch_id };
+    renderPvPDuelStageV6();
+    showToast(`⚔️ Предложение реванша отправлено ${d.to_name}`, "info");
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function cancelPvPRematchOfferV6(rematchId) {
+  try {
+    await apiFetch("/api/pvp/rematch/respond", { method: "POST", body: JSON.stringify({ rematch_id: rematchId, accept: false }) });
+  } catch {}
+  pvpActiveRoom = null;
+  renderPvPDuelStageV6();
+  showToast("Реванш отменён", "info");
+}
+
+async function respondPvPRematchV6(rematchId, accept) {
+  try {
+    const d = await apiFetch("/api/pvp/rematch/respond", { method: "POST", body: JSON.stringify({ rematch_id: rematchId, accept }) });
+    pvpIncomingRematch = null;
+    renderPvPRematchBannerV6();
+    if (!accept) {
+      showToast("Вы отклонили реванш", "info");
+      pvpActiveRoom = null;
+      renderPvPDuelStageV6();
+      return;
+    }
     applyBalance(d.balance);
-    pvpActiveRoom = { id: d.room_id, game_type: gt, bet, state: "waiting", opponent: null };
-    renderPvPDuelStageV6();
-    showToast(`⚔️ Реванш! Комната #${d.room_id} создана`, "success");
+    await playPvPDuelAnimationV6({
+      id: d.room_id, game_type: d.game_type, bet: d.bet,
+      opponent_id: d.opponent_id, opponent: d.opponent_name,
+      i_won: !!d.i_won, payout: d.payout || 0, detail: d.result_detail
+    });
   } catch (e) {
-    renderPvPDuelStageV6();
+    pvpIncomingRematch = null;
+    renderPvPRematchBannerV6();
     showToast(e.message, "error");
   }
 }
@@ -2833,39 +2967,63 @@ async function loadPvPRoomsV6() {
   try {
     const d = await apiFetch("/api/pvp/list");
     if (state.currentGame !== "pvp") return;
-    const myId = state.user ? state.user.user_id : 0;
+    const myId = Number(state.userId || 0);
 
-    // If waiting in our own room, check if opponent joined & room finished!
+    // 1. Incoming rematch offer for me
+    pvpIncomingRematch = (d.rematch_incoming && d.rematch_incoming.status === "pending") ? d.rematch_incoming : null;
+    renderPvPRematchBannerV6();
+
+    // 2. Outgoing rematch offer status (I offered rematch and am waiting)
+    if (pvpActiveRoom && pvpActiveRoom.state === "rematch_waiting" && d.rematch_outgoing && d.rematch_outgoing.id === pvpActiveRoom.rematch_id) {
+      const out = d.rematch_outgoing;
+      if (out.status === "accepted") {
+        await playPvPDuelAnimationV6({
+          id: out.room_id, game_type: out.game_type, bet: out.bet,
+          opponent_id: out.to_id, opponent: out.to_name,
+          i_won: out.winner_id === myId, payout: out.winner_id === myId ? out.payout : 0,
+          detail: out.result_detail
+        });
+        return;
+      } else if (out.status === "declined" || out.status === "expired") {
+        pvpActiveRoom = null;
+        renderPvPDuelStageV6();
+        showToast("Соперник отказался от реванша или вышел из арены", "warn");
+      }
+    }
+
+    // 3. Waiting in my open room: check if opponent joined & finished
     if (pvpActiveRoom && pvpActiveRoom.state === "waiting") {
       const done = (d.recent || []).find(r => r.id === pvpActiveRoom.id && r.status === "finished");
       if (done) {
-        const opp = done.creator_id === myId ? done.opponent_name : done.creator_name;
-        const iWon = done.winner_id === myId;
-        playPvPDuelAnimationV6({
+        const isCreator = Number(done.creator_id) === myId;
+        const oppId = isCreator ? Number(done.opponent_id) : Number(done.creator_id);
+        const oppName = isCreator ? done.opponent_name : done.creator_name;
+        const iWon = Number(done.winner_id) === myId;
+        await playPvPDuelAnimationV6({
           id: done.id, game_type: done.game_type, bet: done.bet,
-          opponent: opp || "Соперник", i_won: iWon,
-          payout: iWon ? +(done.bet * 1.9).toFixed(2) : 0,
+          opponent_id: oppId, opponent: oppName || "Соперник",
+          i_won: iWon, payout: iWon ? +(done.bet * 1.9).toFixed(2) : 0,
           detail: done.result_detail
         });
         return;
       }
     } else if (!pvpActiveRoom && myId) {
-      // Auto-restore if user already has an open waiting room
-      const myOpen = (d.open || []).find(r => r.creator_id === myId);
+      const myOpen = (d.open || []).find(r => Number(r.creator_id) === myId);
       if (myOpen) {
-        pvpActiveRoom = { id: myOpen.id, game_type: myOpen.game_type, bet: myOpen.bet, state: "waiting", opponent: null };
+        pvpActiveRoom = { id: myOpen.id, game_type: myOpen.game_type, bet: myOpen.bet, state: "waiting", opponent_id: 0, opponent: null };
         renderPvPDuelStageV6();
       }
     }
 
+    window._pvpRoomsMap = {};
+    (d.open || []).forEach(r => { window._pvpRoomsMap[r.id] = r; });
+
     const openEl = document.getElementById("pvpOpenList");
     const recEl = document.getElementById("pvpRecentList");
     const names = { coinflip: "🪙 Монетка", dice: "🎲 Кубики", rps: "✂️ КНБ" };
-    window._pvpRoomsMap = {};
-    (d.open || []).forEach(r => { window._pvpRoomsMap[r.id] = r; });
     if (openEl) {
       openEl.innerHTML = (d.open && d.open.length) ? d.open.map(r => {
-        const isMine = r.creator_id === myId;
+        const isMine = Number(r.creator_id) === myId;
         const btn = isMine
           ? `<button class="mini-btn no" onclick="cancelPvPRoomV6(${r.id})">Отмена</button>`
           : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id})">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
@@ -2894,7 +3052,7 @@ async function createPvPRoomV6() {
   try {
     const d = await apiFetch("/api/pvp/create", { method: "POST", body: JSON.stringify({ game_type: gt, bet }) });
     applyBalance(d.balance);
-    pvpActiveRoom = { id: d.room_id, game_type: gt, bet, state: "waiting", opponent: null };
+    pvpActiveRoom = { id: d.room_id, game_type: gt, bet, state: "waiting", opponent_id: 0, opponent: null };
     renderPvPDuelStageV6();
     playSFX("tap");
     showToast(`Комната #${d.room_id} создана — ждём соперника!`, "success");
@@ -2909,8 +3067,8 @@ async function joinPvPRoomV6(roomId) {
     applyBalance(d.balance);
     await playPvPDuelAnimationV6({
       id: roomId, game_type: meta.game_type || "coinflip", bet: Number(meta.bet) || 1,
-      opponent: meta.creator_name || "Соперник", i_won: !!d.i_won,
-      payout: d.payout || 0, detail: d.result_detail
+      opponent_id: Number(meta.creator_id || 0), opponent: meta.creator_name || "Соперник",
+      i_won: !!d.i_won, payout: d.payout || 0, detail: d.result_detail
     });
   } catch (e) { showToast(e.message, "error"); }
 }

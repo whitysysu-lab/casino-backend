@@ -1006,9 +1006,15 @@ func (s *Server) handlePvPList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var incoming, outgoing *pvpRematchOffer
+	if s.pvpRematch != nil {
+		incoming, outgoing = s.pvpRematch.getForUser(uid)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"open":   openRooms,
-		"recent": recentRooms,
+		"open":             openRooms,
+		"recent":           recentRooms,
+		"rematch_incoming": incoming,
+		"rematch_outgoing": outgoing,
 	})
 }
 
@@ -1337,4 +1343,353 @@ func (s *Server) refundActiveMultiplayerBets(ctx context.Context) {
 			_ = tx.Rollback(ctx)
 		}
 	}
+}
+
+
+// ==================== 4. PvP REMATCH CHALLENGE HUB ====================
+
+type pvpRematchOffer struct {
+	ID           int64     `json:"id"`
+	FromID       int64     `json:"from_id"`
+	FromName     string    `json:"from_name"`
+	ToID         int64     `json:"to_id"`
+	ToName       string    `json:"to_name"`
+	GameType     string    `json:"game_type"`
+	BetCents     int64     `json:"-"`
+	Bet          float64   `json:"bet"`
+	Status       string    `json:"status"` // "pending", "accepted", "declined", "expired"
+	WinnerID     int64     `json:"winner_id"`
+	Payout       float64   `json:"payout"`
+	ResultDetail string    `json:"result_detail"`
+	RoomID       int64     `json:"room_id"`
+	CreatedAt    time.Time `json:"-"`
+	ExpiresAt    time.Time `json:"-"`
+}
+
+type pvpRematchHub struct {
+	mu     sync.RWMutex
+	nextID int64
+	offers map[int64]*pvpRematchOffer
+}
+
+func newPvPRematchHub() *pvpRematchHub {
+	return &pvpRematchHub{
+		nextID: 1,
+		offers: make(map[int64]*pvpRematchOffer),
+	}
+}
+
+func (h *pvpRematchHub) getForUser(uid int64) (incoming *pvpRematchOffer, outgoing *pvpRematchOffer) {
+	now := time.Now()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, o := range h.offers {
+		if o.Status == "pending" && now.After(o.ExpiresAt) {
+			o.Status = "expired"
+		}
+		if now.Sub(o.CreatedAt) > 120*time.Second {
+			delete(h.offers, id)
+			continue
+		}
+		if o.ToID == uid && o.Status == "pending" {
+			if incoming == nil || o.ID > incoming.ID {
+				cp := *o
+				incoming = &cp
+			}
+		}
+		if o.FromID == uid && now.Sub(o.CreatedAt) <= 65*time.Second {
+			if outgoing == nil || o.ID > outgoing.ID {
+				cp := *o
+				outgoing = &cp
+			}
+		}
+	}
+	return incoming, outgoing
+}
+
+type pvpRematchOfferReq struct {
+	OpponentID int64   `json:"opponent_id"`
+	GameType   string  `json:"game_type"`
+	Bet        float64 `json:"bet"`
+}
+
+func (s *Server) handlePvPRematchOffer(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	var req pvpRematchOfferReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if req.OpponentID <= 0 || req.OpponentID == u.UserID {
+		writeError(w, http.StatusBadRequest, "Некорректный соперник для реванша")
+		return
+	}
+	if req.GameType != "coinflip" && req.GameType != "dice" && req.GameType != "rps" {
+		writeError(w, http.StatusBadRequest, "Выберите игру: coinflip, dice или rps")
+		return
+	}
+	betCents, err := s.validateBetCents(req.Bet)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if u.BalanceCents < betCents {
+		writeError(w, http.StatusBadRequest, "Недостаточно средств для реванша")
+		return
+	}
+
+	var oppName string
+	_ = s.pool.QueryRow(ctx, `SELECT COALESCE(username, '') FROM users WHERE user_id = $1`, req.OpponentID).Scan(&oppName)
+	if oppName == "" {
+		oppName = fmt.Sprintf("Игрок %d", req.OpponentID%10000)
+	}
+	fromName := u.Username
+	if fromName == "" {
+		fromName = fmt.Sprintf("Игрок %d", u.UserID%10000)
+	}
+
+	now := time.Now()
+	h := s.pvpRematch
+	h.mu.Lock()
+	// Cancel any old pending offers from this user
+	for _, old := range h.offers {
+		if old.FromID == u.UserID && old.Status == "pending" {
+			old.Status = "declined"
+		}
+	}
+	id := h.nextID
+	h.nextID++
+	offer := &pvpRematchOffer{
+		ID:        id,
+		FromID:    u.UserID,
+		FromName:  fromName,
+		ToID:      req.OpponentID,
+		ToName:    oppName,
+		GameType:  req.GameType,
+		BetCents:  betCents,
+		Bet:       toDollars(betCents),
+		Status:    "pending",
+		CreatedAt: now,
+		ExpiresAt: now.Add(45 * time.Second),
+	}
+	h.offers[id] = offer
+	h.mu.Unlock()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rematch_id": id,
+		"status":     "pending",
+		"to_name":    oppName,
+	})
+}
+
+type pvpRematchRespondReq struct {
+	RematchID int64 `json:"rematch_id"`
+	Accept    bool  `json:"accept"`
+}
+
+func (s *Server) handlePvPRematchRespond(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.getCurrentUser(ctx, r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("play", u.UserID, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	var req pvpRematchRespondReq
+	if err := decodeJSON(r, &req); err != nil || req.RematchID <= 0 {
+		writeError(w, http.StatusBadRequest, "Некорректный ID реванша")
+		return
+	}
+
+	h := s.pvpRematch
+	h.mu.Lock()
+	offer, ok := h.offers[req.RematchID]
+	if !ok || offer.Status != "pending" {
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Предложение реванша уже неактивно")
+		return
+	}
+	if time.Now().After(offer.ExpiresAt) {
+		offer.Status = "expired"
+		h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Время на реванш истекло")
+		return
+	}
+	// Either the target can decline/accept, OR the proposer can cancel (accept=false)
+	if !req.Accept {
+		if u.UserID != offer.ToID && u.UserID != offer.FromID {
+			h.mu.Unlock()
+			writeError(w, http.StatusForbidden, "Нет доступа к этому реваншу")
+			return
+		}
+		offer.Status = "declined"
+		h.mu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"status": "declined"})
+		return
+	}
+	if u.UserID != offer.ToID {
+		h.mu.Unlock()
+		writeError(w, http.StatusForbidden, "Принять реванш может только приглашённый соперник")
+		return
+	}
+	// Reserve offer while settling DB
+	offer.Status = "settling"
+	cp := *offer
+	h.mu.Unlock()
+
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		h.mu.Lock()
+		offer.Status = "declined"
+		h.mu.Unlock()
+		writeHandledError(w, err)
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		h.mu.Lock()
+		offer.Status = "pending"
+		h.mu.Unlock()
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
+	defer tx.Rollback(ctx)
+
+	// Lock both users in deterministic ascending ID order to avoid deadlocks
+	firstID, secondID := cp.FromID, cp.ToID
+	if firstID > secondID {
+		firstID, secondID = secondID, firstID
+	}
+	var b1, b2 int64
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, firstID).Scan(&b1); err != nil {
+		h.mu.Lock(); offer.Status = "declined"; h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Игрок не найден")
+		return
+	}
+	if err := tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, secondID).Scan(&b2); err != nil {
+		h.mu.Lock(); offer.Status = "declined"; h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "Игрок не найден")
+		return
+	}
+	fromBal, toBal := b1, b2
+	if firstID != cp.FromID {
+		fromBal, toBal = b2, b1
+	}
+	if fromBal < cp.BetCents {
+		h.mu.Lock(); offer.Status = "declined"; h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "У соперника недостаточно средств для реванша")
+		return
+	}
+	if toBal < cp.BetCents {
+		h.mu.Lock(); offer.Status = "declined"; h.mu.Unlock()
+		writeError(w, http.StatusBadRequest, "У вас недостаточно средств для реванша")
+		return
+	}
+
+	var fromAfter, toAfter int64
+	_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents - $1, total_wagered_cents = total_wagered_cents + $1, games_played = games_played + 1 WHERE user_id = $2 RETURNING balance_cents`, cp.BetCents, cp.FromID).Scan(&fromAfter)
+	_ = tx.QueryRow(ctx, `UPDATE users SET balance_cents = balance_cents - $1, total_wagered_cents = total_wagered_cents + $1, games_played = games_played + 1 WHERE user_id = $2 RETURNING balance_cents`, cp.BetCents, cp.ToID).Scan(&toAfter)
+
+	fromWins := cryptoRandInt(2) == 0
+	var detail string
+	switch cp.GameType {
+	case "dice":
+		r1 := 1 + cryptoRandInt(6)
+		r2 := 1 + cryptoRandInt(6)
+		for r1 == r2 {
+			r1 = 1 + cryptoRandInt(6)
+			r2 = 1 + cryptoRandInt(6)
+		}
+		fromWins = r1 > r2
+		detail = fmt.Sprintf("Реванш • Кубики: %s [%d] vs %s [%d]", cp.FromName, r1, cp.ToName, r2)
+	case "rps":
+		moves := []string{"Камень", "Ножницы", "Бумага"}
+		if fromWins {
+			m1 := cryptoRandInt(3)
+			m2 := (m1 + 1) % 3
+			detail = fmt.Sprintf("Реванш: %s (%s) победил %s (%s)", cp.FromName, moves[m1], cp.ToName, moves[m2])
+		} else {
+			m2 := cryptoRandInt(3)
+			m1 := (m2 + 1) % 3
+			detail = fmt.Sprintf("Реванш: %s (%s) победил %s (%s)", cp.ToName, moves[m2], cp.FromName, moves[m1])
+		}
+	default:
+		if fromWins {
+			detail = fmt.Sprintf("Реванш • Монетка: Орёл — победил %s", cp.FromName)
+		} else {
+			detail = fmt.Sprintf("Реванш • Монетка: Решка — победил %s", cp.ToName)
+		}
+	}
+
+	winnerID := cp.ToID
+	if fromWins {
+		winnerID = cp.FromID
+	}
+	payoutCents := int64(math.Floor(float64(cp.BetCents) * 1.90))
+
+	var newRoomID int64
+	_ = tx.QueryRow(ctx,
+		`INSERT INTO pvp_rooms (game_type, creator_id, creator_name, opponent_id, opponent_name, bet_cents, winner_id, status, result_detail)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, 'finished', $8) RETURNING id`,
+		cp.GameType, cp.FromID, cp.FromName, cp.ToID, cp.ToName, cp.BetCents, winnerID, detail,
+	).Scan(&newRoomID)
+
+	_ = logTransaction(ctx, tx, cp.FromID, "bet", -cp.BetCents, fromAfter, fmt.Sprintf("pvp_rematch:%d", newRoomID))
+	_ = logTransaction(ctx, tx, cp.ToID, "bet", -cp.BetCents, toAfter, fmt.Sprintf("pvp_rematch:%d", newRoomID))
+
+	var winNewBal int64
+	_ = tx.QueryRow(ctx,
+		`UPDATE users SET balance_cents = balance_cents + $1, total_won_cents = total_won_cents + $1 WHERE user_id = $2 RETURNING balance_cents`,
+		payoutCents, winnerID,
+	).Scan(&winNewBal)
+	_ = logTransaction(ctx, tx, winnerID, "win", payoutCents, winNewBal, fmt.Sprintf("pvp_rematch_win:%d", newRoomID))
+
+	if err := tx.Commit(ctx); err != nil {
+		h.mu.Lock(); offer.Status = "declined"; h.mu.Unlock()
+		writeError(w, http.StatusInternalServerError, "DB error")
+		return
+	}
+
+	payoutUSD := toDollars(payoutCents)
+	h.mu.Lock()
+	offer.Status = "accepted"
+	offer.WinnerID = winnerID
+	offer.Payout = payoutUSD
+	offer.ResultDetail = detail
+	offer.RoomID = newRoomID
+	h.mu.Unlock()
+
+	myBal := toAfter
+	if winnerID == u.UserID {
+		myBal = winNewBal
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":        "accepted",
+		"room_id":       newRoomID,
+		"i_won":         winnerID == u.UserID,
+		"winner_id":     winnerID,
+		"payout":        payoutUSD,
+		"result_detail": detail,
+		"opponent_id":   cp.FromID,
+		"opponent_name": cp.FromName,
+		"game_type":     cp.GameType,
+		"bet":           cp.Bet,
+		"balance":       toDollars(myBal),
+	})
 }

@@ -26,6 +26,7 @@ type Server struct {
 	settings   RuntimeSettings
 	mpCrash    *GlobalCrashHub
 	mpRace     *GlobalRaceHub
+	pvpRematch *pvpRematchHub
 }
 
 func (s *Server) runAsync(fn func()) {
@@ -207,7 +208,6 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/play/blackjack/hit", s.handleBlackjackHit)
 	mux.HandleFunc("POST /api/play/blackjack/stand", s.handleBlackjackStand)
 	mux.HandleFunc("POST /api/play/blackjack/double", s.handleBlackjackDouble)
-	mux.HandleFunc("POST /api/play/blackjack/surrender", s.handleBlackjackSurrender)
 	mux.HandleFunc("POST /api/play/baccarat", s.handlePlayBaccarat)
 	mux.HandleFunc("POST /api/play/thimbles", s.handlePlayThimbles)
 	mux.HandleFunc("POST /api/play/rps", s.handlePlayRPS)
@@ -246,6 +246,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/pvp/create", s.handlePvPCreate)
 	mux.HandleFunc("POST /api/pvp/join", s.handlePvPJoin)
 	mux.HandleFunc("POST /api/pvp/cancel", s.handlePvPCancel)
+	mux.HandleFunc("POST /api/pvp/rematch/offer", s.handlePvPRematchOffer)
+	mux.HandleFunc("POST /api/pvp/rematch/respond", s.handlePvPRematchRespond)
 
 	// Админ-панель и персонал
 	mux.HandleFunc("GET /api/admin/overview", s.handleAdminOverview)
@@ -291,6 +293,7 @@ func main() {
 		limiter:    newRateLimiter(),
 		mpCrash:    newGlobalCrashHub(),
 		mpRace:     newGlobalRaceHub(),
+		pvpRematch: newPvPRematchHub(),
 	}
 	go srv.startGlobalCrashLoop(rootCtx)
 	go srv.startGlobalRaceLoop(rootCtx)
