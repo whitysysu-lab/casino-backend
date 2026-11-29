@@ -2710,6 +2710,7 @@ function renderPvPArenaV6(box, histHtml) {
     </div>
     <div id="gameResult" class="result-banner"></div>
   `;
+  if (pvpActiveRoom && pvpActiveRoom.state !== 'waiting') pvpActiveRoom = null;
   if (pvpActiveRoom) renderPvPDuelStageV6();
   loadPvPRoomsV6();
   v6PollTimer = setInterval(loadPvPRoomsV6, 1500);
@@ -2860,12 +2861,14 @@ async function loadPvPRoomsV6() {
     const openEl = document.getElementById("pvpOpenList");
     const recEl = document.getElementById("pvpRecentList");
     const names = { coinflip: "🪙 Монетка", dice: "🎲 Кубики", rps: "✂️ КНБ" };
+    window._pvpRoomsMap = {};
+    (d.open || []).forEach(r => { window._pvpRoomsMap[r.id] = r; });
     if (openEl) {
       openEl.innerHTML = (d.open && d.open.length) ? d.open.map(r => {
         const isMine = r.creator_id === myId;
         const btn = isMine
           ? `<button class="mini-btn no" onclick="cancelPvPRoomV6(${r.id})">Отмена</button>`
-          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id}, '${r.game_type}', ${r.bet}, '${escHtml(r.creator_name).replace(/'/g, "")}')">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
+          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id})">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
         return `<div class="pvp-room-card">
           <div><b>${names[r.game_type] || r.game_type}</b> • <span style="color:var(--volt);font-family:var(--font-mono);">$${r.bet.toFixed(2)}</span><div style="font-size:11px;color:var(--muted);">Создал: ${escHtml(r.creator_name)}</div></div>
           ${btn}
@@ -2898,14 +2901,15 @@ async function createPvPRoomV6() {
   } catch (e) { showToast(e.message, "error"); }
 }
 
-async function joinPvPRoomV6(roomId, gameType, bet, creatorName) {
+async function joinPvPRoomV6(roomId) {
   if (state.isDemo) { showToast("Выключите ДЕМО для игры против людей", "warn"); return; }
+  const meta = (window._pvpRoomsMap && window._pvpRoomsMap[roomId]) || {};
   try {
     const d = await apiFetch("/api/pvp/join", { method: "POST", body: JSON.stringify({ room_id: roomId }) });
     applyBalance(d.balance);
     await playPvPDuelAnimationV6({
-      id: roomId, game_type: gameType || "coinflip", bet: Number(bet) || 1,
-      opponent: creatorName || "Соперник", i_won: !!d.i_won,
+      id: roomId, game_type: meta.game_type || "coinflip", bet: Number(meta.bet) || 1,
+      opponent: meta.creator_name || "Соперник", i_won: !!d.i_won,
       payout: d.payout || 0, detail: d.result_detail
     });
   } catch (e) { showToast(e.message, "error"); }

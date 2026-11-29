@@ -3826,7 +3826,8 @@ function finishBjUI(data, bet) {
   const bi = document.getElementById("betInput"); if (bi) bi.disabled = false;
   state.activeBj = null; state.demoBj = null;
   applyBalance(data.balance);
-  const map = { blackjack: "БЛЭКДЖЕК 2.4x", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
+  const pot = document.getElementById("bjPotPill"); if (pot) pot.style.display = "none";
+  const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил", surrender: "Сдача (возврат 50%)" };
   showOutcome("gameResult", bet, data.win, map[data.outcome] || "", "blackjack");
 }
 
@@ -3861,7 +3862,7 @@ async function bjStart() {
       applyBalance(data.balance);
       if (data.status === "finished") {
         state.activeBj = null;
-        const map = { blackjack: "БЛЭКДЖЕК 2.4x", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
+        const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
         recordSessionBet("blackjack", bet, data.win, map[data.outcome] || "");
       } else {
         state.activeBj = { ...data, bet };
@@ -3898,7 +3899,7 @@ async function bjHit() {
       if (data.status === "finished") {
         state.activeBj = null;
         applyBalance(data.balance);
-        const map = { blackjack: "БЛЭКДЖЕК 2.4x", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
+        const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
         recordSessionBet("blackjack", g.bet, data.win, map[data.outcome] || "");
         if (state.currentTab === "lobby") renderGamesGrid();
       } else if (state.activeBj) {
@@ -3936,7 +3937,7 @@ async function bjStand() {
     if (reqTok !== screenToken) {
       state.activeBj = null;
       applyBalance(data.balance);
-      const map = { blackjack: "БЛЭКДЖЕК 2.4x", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
+      const map = { blackjack: "БЛЭКДЖЕК 2.3×", win: "Победа!", push: "Ничья", bust: "Перебор", lose: "Дилер победил" };
       recordSessionBet("blackjack", g.bet, data.win, map[data.outcome] || "");
       if (state.currentTab === "lobby") renderGamesGrid();
       return;
@@ -4163,7 +4164,7 @@ async function playRps() {
       const bot_choice = opts[Math.floor(Math.random()*3)];
       let outcome = "lose", mult = 0;
       if (choice === bot_choice) { outcome = "draw"; mult = 1; }
-      else if ((choice==="rock"&&bot_choice==="scissors")||(choice==="scissors"&&bot_choice==="paper")||(choice==="paper"&&bot_choice==="rock")) { outcome = "win"; mult = 1.85; }
+      else if ((choice==="rock"&&bot_choice==="scissors")||(choice==="scissors"&&bot_choice==="paper")||(choice==="paper"&&bot_choice==="rock")) { outcome = "win"; mult = 1.90; }
       const win = capDemoWin(bet * mult);
       data = { bot_choice, outcome, win, balance: prev - bet + win };
     } else {
@@ -4177,8 +4178,25 @@ async function playRps() {
       return;
     }
 
-    const rb = document.getElementById("rpsBot");
-    if (rb) rb.innerHTML = RPS_ICO[data.bot_choice]();
+    const y = document.getElementById("rpsYou"), rb = document.getElementById("rpsBot"), cd = document.getElementById("rpsCountdown");
+    const yb = document.getElementById("rpsYouBox"), bb = document.getElementById("rpsBotBox");
+    if (yb) yb.classList.remove("rps-win", "rps-lose");
+    if (bb) bb.classList.remove("rps-win", "rps-lose");
+    if (y && rb) {
+      y.textContent = "✊"; rb.textContent = "✊";
+      y.classList.add("rps-shake"); rb.classList.add("rps-shake");
+      for (const word of ["РАЗ...", "ДВА...", "ТРИ!"]) {
+        if (cd) cd.textContent = word;
+        playSFX("tick");
+        await new Promise(r => setTimeout(r, 175));
+      }
+      y.classList.remove("rps-shake"); rb.classList.remove("rps-shake");
+      y.textContent = (typeof RPS_EMOJI !== "undefined" ? RPS_EMOJI[choice] : "✊") || "✊";
+      rb.textContent = (typeof RPS_EMOJI !== "undefined" ? RPS_EMOJI[data.bot_choice] : "✊") || "✊";
+      if (cd) cd.textContent = data.outcome === "win" ? "🏆" : (data.outcome === "draw" ? "🤝" : "💥");
+      if (data.outcome === "win") { yb?.classList.add("rps-win"); bb?.classList.add("rps-lose"); }
+      else if (data.outcome === "lose") { yb?.classList.add("rps-lose"); bb?.classList.add("rps-win"); }
+    }
     applyBalance(data.balance);
     showOutcome("gameResult", bet, data.win, extra, "rps");
   } catch (e) {

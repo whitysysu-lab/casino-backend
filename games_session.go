@@ -1747,6 +1747,10 @@ func (s *Server) handleBlackjackDouble(w http.ResponseWriter, r *http.Request) {
 		writeHandledError(w, err)
 		return
 	}
+	if err := s.checkMaintenance(ctx, u.UserID); err != nil {
+		writeHandledError(w, err)
+		return
+	}
 	if err := s.limiter.Allow("play", u.UserID, 45, 10*time.Second); err != nil {
 		writeHandledError(w, err)
 		return
