@@ -651,7 +651,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 
 // ==================== 4. ПЕНАЛЬТИ PRO ====================
 
-var penaltySeriesMults = []float64{1.45, 2.25, 3.60, 6.20, 12.00}
+var penaltySeriesMults = []float64{1.40, 2.10, 3.15, 5.65, 10.20}
 
 func (s *Server) handlePenaltySeriesStart(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

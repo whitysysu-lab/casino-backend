@@ -42,13 +42,13 @@ func (s *Server) parseSlotCost(req slotModeReq) (baseBetCents int64, costCents i
 
 var sugarCumWeights = []int{22, 42, 60, 74, 85, 94, 100}
 var sugarBasePay = [7][8]float64{
-	{0.60, 0.85, 1.25, 1.80, 2.50, 4.00, 7.00, 14.0},
-	{0.75, 1.05, 1.55, 2.25, 3.25, 5.20, 9.20, 19.0},
-	{0.95, 1.35, 2.00, 2.90, 4.20, 6.80, 12.5, 26.0},
-	{1.25, 1.80, 2.65, 3.85, 5.80, 9.50, 17.5, 36.0},
-	{1.65, 2.40, 3.55, 5.30, 7.80, 13.0, 25.0, 54.0},
-	{2.25, 3.40, 5.00, 7.50, 11.2, 18.8, 37.0, 80.0},
-	{3.10, 4.80, 7.20, 11.0, 16.8, 28.0, 55.0, 125.0},
+	{0.47, 0.66, 0.98, 1.40, 1.95, 3.12, 5.46, 10.92},
+	{0.59, 0.82, 1.21, 1.76, 2.54, 4.06, 7.18, 14.82},
+	{0.74, 1.05, 1.56, 2.26, 3.28, 5.30, 9.75, 20.28},
+	{0.98, 1.40, 2.07, 3.00, 4.52, 7.41, 13.65, 28.08},
+	{1.29, 1.87, 2.77, 4.13, 6.08, 10.14, 19.50, 42.12},
+	{1.76, 2.65, 3.90, 5.85, 8.74, 14.66, 28.86, 62.40},
+	{2.42, 3.74, 5.62, 8.58, 13.10, 21.84, 42.90, 97.50},
 }
 
 func drawSugarSymbol() int {
@@ -267,9 +267,9 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 	case "buy":
 		bonusTriggered = true
 	case "ante":
-		bonusTriggered = cryptoRandInt(1000) < 44
+		bonusTriggered = cryptoRandInt(1000) < 10
 	default:
-		bonusTriggered = cryptoRandInt(1000) < 22
+		bonusTriggered = cryptoRandInt(1000) < 5
 	}
 
 	var freeSpins []sugarSpinResult
@@ -280,6 +280,17 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 		hits = make([]int, 49)
 	}
 	if bonusTriggered {
+		// В бонуске все клетки стартуют с базовой отметкой, а центральная 2×2 зона — с ×2
+		for i := 0; i < 49; i++ {
+			if hits[i] < 1 {
+				hits[i] = 1
+			}
+		}
+		for _, ci := range []int{16, 17, 23, 24} {
+			if hits[ci] < 2 {
+				hits[ci] = 2
+			}
+		}
 		freeSpins = make([]sugarSpinResult, 0, 8)
 		for fs := 0; fs < 8; fs++ {
 			res := runSugarSpin(baseBetCents, hits)
@@ -313,17 +324,17 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 
 var bonanzaCumWeights = []int{17, 33, 48, 62, 74, 84, 92, 97, 100}
 var bonanzaPay = [9][3]float64{
-	{0.25, 0.75, 2.0},
-	{0.40, 0.90, 4.0},
-	{0.50, 1.00, 5.0},
-	{0.80, 1.20, 8.0},
-	{1.00, 1.50, 10.0},
-	{1.50, 2.00, 12.0},
-	{2.00, 5.00, 15.0},
-	{2.50, 10.0, 25.0},
-	{10.0, 25.0, 50.0},
+	{0.18, 0.53, 1.40},
+	{0.28, 0.63, 2.80},
+	{0.35, 0.70, 3.50},
+	{0.56, 0.84, 5.60},
+	{0.70, 1.05, 7.00},
+	{1.05, 1.40, 8.40},
+	{1.40, 3.50, 10.50},
+	{1.75, 7.00, 17.50},
+	{7.00, 17.50, 35.00},
 }
-var bonanzaBombPool = []int{2, 2, 3, 3, 4, 5, 5, 8, 10, 15, 25, 50, 100}
+var bonanzaBombPool = []int{2, 2, 2, 3, 3, 4, 5, 5, 8, 10, 15, 25, 50, 100}
 
 func drawBonanzaSym() int {
 	r := cryptoRandInt(100)
@@ -352,7 +363,7 @@ type bonanzaSpinResult struct {
 	Win         float64           `json:"win"`
 }
 
-func runPayAnywhereSpin(baseBetCents int64, isFreeSpin bool, drawFn func() int, payTable [9][3]float64, bombPool []int) bonanzaSpinResult {
+func runPayAnywhereSpin(baseBetCents int64, bombChance int, maxBombs int, drawFn func() int, payTable [9][3]float64, bombPool []int) bonanzaSpinResult {
 	grid := make([]int, 30)
 	for i := 0; i < 30; i++ {
 		grid[i] = drawFn()
@@ -426,14 +437,8 @@ func runPayAnywhereSpin(baseBetCents int64, isFreeSpin bool, drawFn func() int, 
 
 	bombs := make([]int, 0)
 	bombSum := 0
-	if baseMult > 0 {
-		chance := 18
-		maxBombs := 2
-		if isFreeSpin {
-			chance = 62
-			maxBombs = 4
-		}
-		if cryptoRandInt(100) < chance {
+	if baseMult > 0 && bombChance > 0 && maxBombs > 0 {
+		if cryptoRandInt(100) < bombChance {
 			nb := 1 + cryptoRandInt(maxBombs)
 			for i := 0; i < nb; i++ {
 				b := bombPool[cryptoRandInt(len(bombPool))]
@@ -475,8 +480,8 @@ func (s *Server) handlePlaySweetBonanza(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	baseSpin := runPayAnywhereSpin(baseBetCents, false, drawBonanzaSym, bonanzaPay, bonanzaBombPool)
-	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 42) || (mode == "normal" && cryptoRandInt(1000) < 21)
+	baseSpin := runPayAnywhereSpin(baseBetCents, 10, 1, drawBonanzaSym, bonanzaPay, bonanzaBombPool)
+	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 10) || (mode == "normal" && cryptoRandInt(1000) < 5)
 
 	totalMult := baseSpin.TotalMult
 	var freeSpins []bonanzaSpinResult
@@ -487,7 +492,7 @@ func (s *Server) handlePlaySweetBonanza(w http.ResponseWriter, r *http.Request) 
 	if bonusTriggered {
 		freeSpins = make([]bonanzaSpinResult, 0, 10)
 		for i := 0; i < 10; i++ {
-			fs := runPayAnywhereSpin(baseBetCents, true, drawBonanzaSym, bonanzaPay, bonanzaBombPool)
+			fs := runPayAnywhereSpin(baseBetCents, 50, 3, drawBonanzaSym, bonanzaPay, bonanzaBombPool)
 			freeSpins = append(freeSpins, fs)
 			totalMult = round2(totalMult + fs.TotalMult)
 		}
@@ -514,7 +519,7 @@ func (s *Server) handlePlaySweetBonanza(w http.ResponseWriter, r *http.Request) 
 
 // ==================== 3. ZEUS / GATES OF OLYMPUS 6×5 ====================
 
-var zeusOrbPool = []int{2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50, 100}
+var zeusOrbPool = []int{2, 2, 3, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50}
 
 type zeusFreeSpin struct {
 	bonanzaSpinResult
@@ -539,8 +544,8 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	baseSpin := runPayAnywhereSpin(baseBetCents, false, drawBonanzaSym, bonanzaPay, zeusOrbPool)
-	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 42) || (mode == "normal" && cryptoRandInt(1000) < 21)
+	baseSpin := runPayAnywhereSpin(baseBetCents, 15, 1, drawBonanzaSym, bonanzaPay, zeusOrbPool)
+	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 10) || (mode == "normal" && cryptoRandInt(1000) < 5)
 
 	totalMult := baseSpin.TotalMult
 	var freeSpins []zeusFreeSpin
@@ -552,11 +557,11 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 	if bonusTriggered {
 		freeSpins = make([]zeusFreeSpin, 0, 10)
 		for i := 0; i < 10; i++ {
-			fs := runPayAnywhereSpin(baseBetCents, true, drawBonanzaSym, bonanzaPay, zeusOrbPool)
+			fs := runPayAnywhereSpin(baseBetCents, 51, 2, drawBonanzaSym, bonanzaPay, zeusOrbPool)
 			if fs.BaseMult > 0 && fs.BombMult > 0 {
 				globalMult += fs.BombMult
-				if globalMult > 250 {
-					globalMult = 250
+				if globalMult > 150 {
+					globalMult = 150
 				}
 				fs.TotalMult = round2(fs.BaseMult * float64(globalMult))
 				fs.Win = toDollars(int64(math.Round(float64(baseBetCents) * fs.TotalMult)))
@@ -593,15 +598,15 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 
 var dogCumWeights = []int{17, 33, 48, 62, 74, 83, 90, 95, 100}
 var dogPay = [9][3]float64{
-	{0.10, 0.25, 1.0},
-	{0.10, 0.25, 1.0},
-	{0.15, 0.35, 1.25},
-	{0.20, 0.50, 1.75},
-	{0.35, 0.90, 3.0},
-	{0.50, 1.25, 4.5},
-	{0.75, 2.00, 7.5},
-	{1.00, 3.00, 12.0},
-	{1.50, 5.00, 22.0},
+	{0.09, 0.22, 0.86},
+	{0.09, 0.22, 0.86},
+	{0.13, 0.30, 1.08},
+	{0.17, 0.43, 1.51},
+	{0.30, 0.77, 2.58},
+	{0.43, 1.08, 3.87},
+	{0.65, 1.72, 6.45},
+	{0.86, 2.58, 10.32},
+	{1.29, 4.30, 18.92},
 }
 var dogPaylines = [][5]int{
 	{1, 1, 1, 1, 1}, {0, 0, 0, 0, 0}, {2, 2, 2, 2, 2}, {0, 1, 2, 1, 0}, {2, 1, 0, 1, 2},
@@ -612,9 +617,9 @@ var dogPaylines = [][5]int{
 
 func drawDogSym(col int, isFreeSpin bool) (int, int) {
 	if col >= 1 && col <= 3 {
-		wildChance := 10
+		wildChance := 8
 		if isFreeSpin {
-			wildChance = 16
+			wildChance = 5
 		}
 		if cryptoRandInt(100) < wildChance {
 			wm := 2
@@ -733,7 +738,7 @@ func (s *Server) handlePlayDogHouse(w http.ResponseWriter, r *http.Request) {
 
 	sticky := make([]int, 15)
 	baseSpin := runDogHouseSpin(baseBetCents, false, sticky)
-	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 44) || (mode == "normal" && cryptoRandInt(1000) < 22)
+	bonusTriggered := mode == "buy" || (mode == "ante" && cryptoRandInt(1000) < 10) || (mode == "normal" && cryptoRandInt(1000) < 5)
 
 	totalMult := baseSpin.Mult
 	var freeSpins []dogSpinResult

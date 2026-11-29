@@ -1213,7 +1213,7 @@ async function playPlinkoV6() {
 
 // ==================== 7. PENALTY PRO (9 ZONES + 5-SHOT SERIES WITH CASHOUT) ====================
 
-const PEN_MULTS = [1.45, 2.25, 3.60, 6.20, 12.00];
+const PEN_MULTS = [1.40, 2.10, 3.15, 5.65, 10.20];
 let penV6 = { active: false, bet: 0, step: 0, mult: 1.0, history: [] };
 
 function renderPenaltyProV6(box, histHtml) {
