@@ -337,6 +337,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 			"bonus_buy_enabled":       st.BonusBuyEnabled,
 			"pvp_enabled":             st.PvPEnabled,
 			"announcement_text":       st.AnnouncementText,
+			"live_feed_enabled":       st.LiveFeedEnabled,
 			"maintenance_mode":        st.MaintenanceMode,
 		},
 		"active_mines":     activeMines,
@@ -511,7 +512,8 @@ func (s *Server) handleWithdraw(w http.ResponseWriter, r *http.Request) {
 }
 
 type starsInvoiceReq struct {
-	Stars int `json:"stars"`
+	Stars int    `json:"stars"`
+	Mode  string `json:"mode"`
 }
 
 func (s *Server) handleStarsInvoice(w http.ResponseWriter, r *http.Request) {
@@ -536,7 +538,12 @@ func (s *Server) handleStarsInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	invoiceURL, err := s.createStarsInvoiceLink(ctx, u.UserID, req.Stars)
+	var invoiceURL string
+	if req.Mode == "semi" {
+		invoiceURL, err = s.createSemiStarsInvoiceLink(ctx, u.UserID, req.Stars)
+	} else {
+		invoiceURL, err = s.createStarsInvoiceLink(ctx, u.UserID, req.Stars)
+	}
 	if err != nil {
 		writeHandledError(w, err)
 		return
@@ -669,6 +676,7 @@ type adminBalanceReq struct {
 	TargetUserID int64   `json:"target_user_id"`
 	Amount       float64 `json:"amount"`
 	Mode         string  `json:"mode"`
+	BalanceType  string  `json:"balance_type"`
 }
 
 func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
@@ -702,7 +710,12 @@ func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 
 	var cur int64
-	err = tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, req.TargetUserID).Scan(&cur)
+	isSemiEdit := req.BalanceType == "semi"
+	if isSemiEdit {
+		err = tx.QueryRow(ctx, `SELECT COALESCE(semi_demo_cents, 100000) FROM users WHERE user_id = $1 FOR UPDATE`, req.TargetUserID).Scan(&cur)
+	} else {
+		err = tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1 FOR UPDATE`, req.TargetUserID).Scan(&cur)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "Игрок с таким ID не найден в базе")
 		return
@@ -726,13 +739,19 @@ func (s *Server) handleAdminBalance(w http.ResponseWriter, r *http.Request) {
 	}
 	delta := newBal - cur
 
-	if _, err := tx.Exec(ctx, `UPDATE users SET balance_cents = $1 WHERE user_id = $2`, newBal, req.TargetUserID); err != nil {
+	balCol := "balance_cents"
+	if isSemiEdit {
+		balCol = "semi_demo_cents"
+	}
+	if _, err := tx.Exec(ctx, "UPDATE users SET "+balCol+" = $1 WHERE user_id = $2", newBal, req.TargetUserID); err != nil {
 		writeHandledError(w, err)
 		return
 	}
-	if err := logTransaction(ctx, tx, req.TargetUserID, "admin_"+req.Mode, delta, newBal, fmt.Sprintf("by_staff:%d", admin.UserID)); err != nil {
+	if !isSemiEdit {
+		if err := logTransaction(ctx, tx, req.TargetUserID, "admin_"+req.Mode, delta, newBal, fmt.Sprintf("by_staff:%d", admin.UserID)); err != nil {
 		writeHandledError(w, err)
 		return
+	}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		writeHandledError(w, err)
@@ -1145,4 +1164,57 @@ func (s *Server) handleOwnerAuditLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"logs": logs})
+}
+
+
+// ==================== ЖИВАЯ ЛЕНТА ПОСЛЕДНИХ ИГР (ДЛЯ ВСЕХ ИГРОКОВ) ====================
+
+func (s *Server) handleLiveFeed(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid, err := s.authUserIDOnly(r)
+	if err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if err := s.limiter.Allow("live_feed", uid, 30, 10*time.Second); err != nil {
+		writeHandledError(w, err)
+		return
+	}
+	if !s.getSettings().LiveFeedEnabled {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "items": []any{}})
+		return
+	}
+	rows, err := s.pool.Query(
+		ctx,
+		`SELECT t.id, COALESCE(u.username, 'Игрок'), t.kind, t.amount_cents, t.meta, t.created_at
+		 FROM transactions t
+		 LEFT JOIN users u ON u.user_id = t.user_id
+		 WHERE t.kind LIKE 'play_%' OR t.kind IN ('skin_case', 'skin_upgrade', 'win')
+		 ORDER BY t.id DESC
+		 LIMIT 18`,
+	)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "items": []any{}})
+		return
+	}
+	defer rows.Close()
+
+	items := make([]map[string]any, 0, 18)
+	for rows.Next() {
+		var id, amt int64
+		var uname, kind, meta string
+		var ts time.Time
+		if rows.Scan(&id, &uname, &kind, &amt, &meta, &ts) == nil {
+			game := strings.TrimPrefix(kind, "play_")
+			items = append(items, map[string]any{
+				"id":       id,
+				"username": uname,
+				"game":     game,
+				"net":      toDollars(amt),
+				"meta":     meta,
+				"time":     ts.Format("15:04:05"),
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "items": items})
 }

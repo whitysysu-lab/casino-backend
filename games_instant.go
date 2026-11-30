@@ -317,11 +317,12 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 
 	var balCents int64
 	var curCard int
-	err = tx.QueryRow(
-		ctx,
-		`SELECT balance_cents, COALESCE(hilo_card, 7) FROM users WHERE user_id = $1 FOR UPDATE`,
-		u.UserID,
-	).Scan(&balCents, &curCard)
+	isSemi := isSemiMode(ctx)
+	if isSemi {
+		err = tx.QueryRow(ctx, `SELECT COALESCE(semi_demo_cents, 100000), COALESCE(hilo_card, 7) FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&balCents, &curCard)
+	} else {
+		err = tx.QueryRow(ctx, `SELECT balance_cents, COALESCE(hilo_card, 7) FROM users WHERE user_id = $1 FOR UPDATE`, u.UserID).Scan(&balCents, &curCard)
+	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && balCents < betCents) {
 		writeError(w, http.StatusBadRequest, "Недостаточно средств. Пополните баланс в Кассе!")
 		return
@@ -358,27 +359,33 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var newBal int64
-	err = tx.QueryRow(
-		ctx,
-		`UPDATE users
-		 SET balance_cents = balance_cents - $1 + $2,
-		     games_played = games_played + 1,
-		     total_wagered_cents = total_wagered_cents + $1,
-		     total_won_cents = total_won_cents + $2,
-		     hilo_card = $3
-		 WHERE user_id = $4
-		 RETURNING balance_cents`,
-		betCents, winCents, nextCard, u.UserID,
-	).Scan(&newBal)
+	if isSemi {
+		err = tx.QueryRow(ctx, `UPDATE users SET semi_demo_cents = semi_demo_cents - $1 + $2, hilo_card = $3 WHERE user_id = $4 RETURNING semi_demo_cents`, betCents, winCents, nextCard, u.UserID).Scan(&newBal)
+	} else {
+		err = tx.QueryRow(
+			ctx,
+			`UPDATE users
+			 SET balance_cents = balance_cents - $1 + $2,
+			     games_played = games_played + 1,
+			     total_wagered_cents = total_wagered_cents + $1,
+			     total_won_cents = total_won_cents + $2,
+			     hilo_card = $3
+			 WHERE user_id = $4
+			 RETURNING balance_cents`,
+			betCents, winCents, nextCard, u.UserID,
+		).Scan(&newBal)
+	}
 	if err != nil {
 		writeHandledError(w, err)
 		return
 	}
 
 	meta := fmt.Sprintf("cur=%d:next=%d:bet=%d:win=%d", curCard, nextCard, betCents, winCents)
-	if err := logTransaction(ctx, tx, u.UserID, "play_hilo", winCents-betCents, newBal, meta); err != nil {
-		writeHandledError(w, err)
-		return
+	if !isSemi {
+		if err := logTransaction(ctx, tx, u.UserID, "play_hilo", winCents-betCents, newBal, meta); err != nil {
+			writeHandledError(w, err)
+			return
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		writeHandledError(w, err)

@@ -193,10 +193,10 @@ func (s *Server) fetchUserByID(ctx context.Context, userID int64) (*User, error)
 	var u User
 	err := s.pool.QueryRow(
 		ctx,
-		`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, games_played, total_wagered_cents, total_won_cents, COALESCE(hilo_card, 7)
+		`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, COALESCE(semi_demo_cents, 100000), games_played, total_wagered_cents, total_won_cents, COALESCE(hilo_card, 7)
 		 FROM users WHERE user_id = $1`,
 		userID,
-	).Scan(&u.UserID, &u.Username, &u.BalanceCents, &u.GamesPlayed, &u.TotalWageredCents, &u.TotalWonCents, &u.HiloCard)
+	).Scan(&u.UserID, &u.Username, &u.BalanceCents, &u.SemiDemoCents, &u.GamesPlayed, &u.TotalWageredCents, &u.TotalWonCents, &u.HiloCard)
 	if err != nil {
 		return nil, err
 	}

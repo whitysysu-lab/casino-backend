@@ -16,6 +16,7 @@ type User struct {
 	UserID            int64
 	Username          string
 	BalanceCents      int64
+	SemiDemoCents     int64
 	GamesPlayed       int
 	TotalWageredCents int64
 	TotalWonCents     int64
@@ -49,6 +50,7 @@ type RuntimeSettings struct {
 	BonusBuyEnabled       bool    `json:"bonus_buy_enabled"`
 	PvPEnabled            bool    `json:"pvp_enabled"`
 	AnnouncementText      string  `json:"announcement_text"`
+	LiveFeedEnabled       bool    `json:"live_feed_enabled"`
 }
 
 func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
@@ -190,6 +192,22 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS bonus_buy_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS pvp_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS announcement_text TEXT NOT NULL DEFAULT '';`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS live_feed_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
+		`ALTER TABLE users ADD COLUMN IF NOT EXISTS semi_demo_cents BIGINT NOT NULL DEFAULT 100000;`,
+		`CREATE TABLE IF NOT EXISTS user_skins (
+			id BIGSERIAL PRIMARY KEY,
+			user_id BIGINT NOT NULL,
+			case_id TEXT NOT NULL,
+			skin_id TEXT NOT NULL,
+			skin_name TEXT NOT NULL,
+			weapon TEXT NOT NULL,
+			rarity TEXT NOT NULL,
+			price_cents BIGINT NOT NULL,
+			is_semi BOOLEAN NOT NULL DEFAULT FALSE,
+			status TEXT NOT NULL DEFAULT 'owned',
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_user_skins_owner ON user_skins (user_id, is_semi, status, id DESC);`,
 		`CREATE TABLE IF NOT EXISTS staff_audit_logs (
 			id BIGSERIAL PRIMARY KEY,
 			actor_id BIGINT NOT NULL,
@@ -266,7 +284,43 @@ func logTransaction(ctx context.Context, tx pgx.Tx, userID int64, kind string, a
 	return err
 }
 
+
+type playModeCtxKey struct{}
+
+func withSemiMode(ctx context.Context, semi bool) context.Context {
+	return context.WithValue(ctx, playModeCtxKey{}, semi)
+}
+
+func isSemiMode(ctx context.Context) bool {
+	v, _ := ctx.Value(playModeCtxKey{}).(bool)
+	return v
+}
+
 func (s *Server) settleInstantGame(ctx context.Context, userID, betCents, winCents int64, gameName string, gamesInc int) (int64, int64, error) {
+	if isSemiMode(ctx) {
+		if err := s.checkMaintenance(ctx, userID); err != nil {
+			return 0, 0, err
+		}
+		if err := s.limiter.Allow("play", userID, 45, 10*time.Second); err != nil {
+			return 0, 0, err
+		}
+		cappedWin := s.capWin(winCents)
+		var semiAfter int64
+		err := s.pool.QueryRow(
+			ctx,
+			`UPDATE users SET semi_demo_cents = semi_demo_cents - $1 + $2
+			 WHERE user_id = $3 AND semi_demo_cents >= $1
+			 RETURNING semi_demo_cents`,
+			betCents, cappedWin, userID,
+		).Scan(&semiAfter)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, 0, newAPIError(http.StatusBadRequest, "Недостаточно средств на Полу-Демо балансе")
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		return semiAfter, cappedWin, nil
+	}
 	if err := s.checkMaintenance(ctx, userID); err != nil {
 		return 0, 0, err
 	}
@@ -393,6 +447,7 @@ func (s *Server) defaultRuntimeSettings() RuntimeSettings {
 		BonusBuyEnabled:       true,
 		PvPEnabled:            true,
 		AnnouncementText:      "",
+		LiveFeedEnabled:       true,
 		MaxBetCents:           s.cfg.MaxBetCents,
 		MaxWinEnabled:         true,
 		MaxWinUSD:             s.cfg.MaxWinUSD,
@@ -439,12 +494,12 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 		ctx,
 		`SELECT max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd,
 		        withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode,
-		        zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text
+		        zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled
 		 FROM casino_settings WHERE id = 1`,
 	).Scan(
 		&st.MaxBetEnabled, &st.MaxBetUSD, &st.MinBetUSD, &st.MaxWinEnabled, &st.MaxWinUSD,
 		&st.WithdrawalsEnabled, &st.MinWithdrawUSD, &st.MaxPendingWithdrawals, &st.MaintenanceMode,
-		&st.ZeroSoundEnabled, &st.BonusBuyEnabled, &st.PvPEnabled, &st.AnnouncementText,
+		&st.ZeroSoundEnabled, &st.BonusBuyEnabled, &st.PvPEnabled, &st.AnnouncementText, &st.LiveFeedEnabled,
 	)
 	if err != nil {
 		log.Printf("[WARN] loadRuntimeSettings fallback to defaults: %v", err)
@@ -457,8 +512,8 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) error {
 	_, err := s.pool.Exec(
 		ctx,
-		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, updated_at)
-		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CURRENT_TIMESTAMP)
+		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled, updated_at)
+		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
 		 ON CONFLICT (id) DO UPDATE SET
 		     max_bet_enabled = EXCLUDED.max_bet_enabled,
 		     max_bet_usd = EXCLUDED.max_bet_usd,
@@ -473,10 +528,11 @@ func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) er
 		     bonus_buy_enabled = EXCLUDED.bonus_buy_enabled,
 		     pvp_enabled = EXCLUDED.pvp_enabled,
 		     announcement_text = EXCLUDED.announcement_text,
+		     live_feed_enabled = EXCLUDED.live_feed_enabled,
 		     updated_at = CURRENT_TIMESTAMP`,
 		st.MaxBetEnabled, st.MaxBetUSD, st.MinBetUSD, st.MaxWinEnabled, st.MaxWinUSD,
 		st.WithdrawalsEnabled, st.MinWithdrawUSD, st.MaxPendingWithdrawals, st.MaintenanceMode,
-		st.ZeroSoundEnabled, st.BonusBuyEnabled, st.PvPEnabled, st.AnnouncementText,
+		st.ZeroSoundEnabled, st.BonusBuyEnabled, st.PvPEnabled, st.AnnouncementText, st.LiveFeedEnabled,
 	)
 	if err != nil {
 		return err

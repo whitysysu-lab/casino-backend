@@ -169,6 +169,31 @@ func (s *Server) createStarsInvoiceLink(ctx context.Context, userID int64, stars
 	return invoiceURL, nil
 }
 
+// 10 Telegram Stars = $1,000.00 Полу-Демо (1 Star = $100 = 10000 центов)
+const semiStarsToCents int64 = 10000
+
+func (s *Server) createSemiStarsInvoiceLink(ctx context.Context, userID int64, stars int) (string, error) {
+	usd := toDollars(int64(stars) * semiStarsToCents)
+	payload := map[string]any{
+		"title":          fmt.Sprintf("Полу-Демо T Casino: $%.0f", usd),
+		"description":    fmt.Sprintf("Зачисление $%.2f на постоянный Полу-Демо баланс за %d Stars (не выводится)", usd, stars),
+		"payload":        fmt.Sprintf("semi_topup:%d:%d", userID, stars),
+		"provider_token": "",
+		"currency":       "XTR",
+		"prices":         []map[string]any{{"label": fmt.Sprintf("Полу-Демо $%.0f", usd), "amount": stars}},
+	}
+	res, err := s.tgCall(ctx, "createInvoiceLink", payload)
+	if err != nil {
+		log.Printf("[ERROR] createSemiInvoiceLink(uid=%d): %v", userID, err)
+		return "", newAPIError(http.StatusBadGateway, "Не удалось создать счёт Telegram Stars")
+	}
+	var invoiceURL string
+	if err := json.Unmarshal(res, &invoiceURL); err != nil || invoiceURL == "" {
+		return "", newAPIError(http.StatusBadGateway, "Ошибка ответа Telegram API")
+	}
+	return invoiceURL, nil
+}
+
 func (s *Server) mainMenuKB() map[string]any {
 	rows := make([][]map[string]any, 0, 2)
 	if s.cfg.WebAppURL != "" {
@@ -604,8 +629,9 @@ func (s *Server) handlePreCheckout(ctx context.Context, q *tgPreCheckoutQuery) e
 		return err
 	}
 
-	expected := fmt.Sprintf("topup:%d:%d", q.From.ID, q.TotalAmount)
-	if q.TotalAmount < 1 || q.TotalAmount > maxStarsBuy || q.InvoicePayload != expected {
+	expectedReal := fmt.Sprintf("topup:%d:%d", q.From.ID, q.TotalAmount)
+	expectedSemi := fmt.Sprintf("semi_topup:%d:%d", q.From.ID, q.TotalAmount)
+	if q.TotalAmount < 1 || q.TotalAmount > maxStarsBuy || (q.InvoicePayload != expectedReal && q.InvoicePayload != expectedSemi) {
 		log.Printf("[WARN] rejected pre_checkout user=%d stars=%d payload=%s", q.From.ID, q.TotalAmount, q.InvoicePayload)
 		_, err := s.tgCall(ctx, "answerPreCheckoutQuery", map[string]any{
 			"pre_checkout_query_id": q.ID,
@@ -630,14 +656,19 @@ func (s *Server) handleSuccessfulPayment(ctx context.Context, msg *tgMessage) er
 
 	uid := msg.From.ID
 	stars := pay.TotalAmount
-	expected := fmt.Sprintf("topup:%d:%d", uid, stars)
-	if pay.InvoicePayload != expected {
+	expectedReal := fmt.Sprintf("topup:%d:%d", uid, stars)
+	expectedSemi := fmt.Sprintf("semi_topup:%d:%d", uid, stars)
+	isSemiTopup := pay.InvoicePayload == expectedSemi
+	if pay.InvoicePayload != expectedReal && !isSemiTopup {
 		log.Printf("[ERROR] payload mismatch on successful_payment user=%d payload=%s", uid, pay.InvoicePayload)
 		s.tgSendMessage(msg.Chat.ID, "⚠️ Ошибка проверки платежа. Обратитесь в /paysupport.", "", nil)
 		return nil
 	}
 
 	amountCents := int64(stars) * starsToCents
+	if isSemiTopup {
+		amountCents = int64(stars) * semiStarsToCents
+	}
 	usd := toDollars(amountCents)
 	username := msg.From.FirstName
 	if username == "" {
@@ -670,16 +701,29 @@ func (s *Server) handleSuccessfulPayment(ctx context.Context, msg *tgMessage) er
 	}
 
 	var newBal int64
-	err = tx.QueryRow(
-		ctx,
-		`INSERT INTO users (user_id, username, balance_cents, games_played, total_wagered_cents, total_won_cents)
-		 VALUES ($1, $2, $3, 0, 0, 0)
-		 ON CONFLICT (user_id) DO UPDATE
-		 SET balance_cents = users.balance_cents + EXCLUDED.balance_cents,
-		     username = EXCLUDED.username
-		 RETURNING balance_cents`,
-		uid, username, amountCents,
-	).Scan(&newBal)
+	if isSemiTopup {
+		err = tx.QueryRow(
+			ctx,
+			`INSERT INTO users (user_id, username, balance_cents, semi_demo_cents, games_played, total_wagered_cents, total_won_cents)
+			 VALUES ($1, $2, 0, 100000 + $3, 0, 0, 0)
+			 ON CONFLICT (user_id) DO UPDATE
+			 SET semi_demo_cents = users.semi_demo_cents + $3,
+			     username = EXCLUDED.username
+			 RETURNING semi_demo_cents`,
+			uid, username, amountCents,
+		).Scan(&newBal)
+	} else {
+		err = tx.QueryRow(
+			ctx,
+			`INSERT INTO users (user_id, username, balance_cents, games_played, total_wagered_cents, total_won_cents)
+			 VALUES ($1, $2, $3, 0, 0, 0)
+			 ON CONFLICT (user_id) DO UPDATE
+			 SET balance_cents = users.balance_cents + EXCLUDED.balance_cents,
+			     username = EXCLUDED.username
+			 RETURNING balance_cents`,
+			uid, username, amountCents,
+		).Scan(&newBal)
+	}
 	if err != nil {
 		return fmt.Errorf("credit payment to user: %w", err)
 	}

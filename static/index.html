@@ -7,12 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="preload" href="/static/styles.css?v=7.3.0" as="style" />
-  <link rel="preload" href="/static/icons.js?v=7.3.0" as="script" />
-  <link rel="preload" href="/static/posters.js?v=7.3.0" as="script" />
-  <link rel="preload" href="/static/script.js?v=7.3.0" as="script" />
-  <link rel="preload" href="/static/audio_v7.js?v=7.3.0" as="script" />
-  <link rel="preload" href="/static/games_v6.js?v=7.3.0" as="script" />
+  <link rel="preload" href="/static/styles.css?v=8.0.1" as="style" />
+  <link rel="preload" href="/static/icons.js?v=8.0.1" as="script" />
+  <link rel="preload" href="/static/posters.js?v=8.0.1" as="script" />
+  <link rel="preload" href="/static/script.js?v=8.0.1" as="script" />
+  <link rel="preload" href="/static/audio_v7.js?v=8.0.1" as="script" />
+  <link rel="preload" href="/static/games_v6.js?v=8.0.1" as="script" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script>
     (function () {
@@ -29,7 +29,7 @@
       }, 5000);
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=7.3.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=8.0.1" />
 </head>
 <body class="app-booting">
 
@@ -86,6 +86,19 @@
     </div>
   </header>
     <div id="casinoAnnouncement" style="display:none;margin:0 12px 10px;padding:9px 13px;border-radius:12px;background:linear-gradient(135deg,rgba(245,158,11,0.22),rgba(234,88,12,0.16));border:1px solid rgba(251,191,36,0.55);color:#fde68a;font-size:12.5px;font-weight:700;text-align:center;"></div>
+    <div class="play-mode-bar">
+      <button type="button" class="pm-btn active" id="pmBtn-real" onclick="setPlayMode('real')">💵 Реал</button>
+      <button type="button" class="pm-btn" id="pmBtn-semi" onclick="setPlayMode('semi')">💎 Полу-Демо</button>
+      <button type="button" class="pm-btn" id="pmBtn-demo" onclick="setPlayMode('demo')">🎮 Демо</button>
+    </div>
+    <div class="skins-hero-btn" onclick="openSkinsHubV8('cases')">
+      <div><div class="shb-title">🎁 КЕЙСЫ СО СКИНАМИ И АПГРЕЙДЕР</div><div class="shb-sub">30 уникальных кейсов ($0.50–$500) • Инвентарь • Круговой апгрейд</div></div>
+      <div class="shb-go">ОТКРЫТЬ ➔</div>
+    </div>
+    <div id="liveFeedSection" class="live-feed-box" style="display:none;">
+      <div class="lf-head"><span>🔴 ПОСЛЕДНИЕ ИГРЫ ИГРОКОВ</span><span class="lf-dot"></span></div>
+      <div id="liveFeedList" class="lf-list"></div>
+    </div>
 
   <main>
     <!-- ЛОББИ -->
@@ -192,6 +205,7 @@
         <div class="row-item"><span>Игрок</span><strong id="profName">—</strong></div>
         <div class="row-item"><span>Telegram ID</span><strong id="profId">—</strong></div>
         <div class="row-item"><span>Реальный баланс</span><strong style="color:#34d399">$<span id="profBal">0.00</span></strong></div>
+      <button type="button" class="action-btn" style="margin-top:10px;background:linear-gradient(135deg,#8b5cf6,#0ea5e9);" onclick="openSkinsHubV8('inventory')">🎒 Мой инвентарь скинов и Апгрейдер</button>
         <div class="row-item"><span>Сыграно игр</span><strong id="profGames">0</strong></div>
         <div class="row-item"><span>Всего выиграно</span><strong style="color:var(--gold)">$<span id="profWon">0.00</span></strong></div>
       </div>
@@ -320,6 +334,16 @@
 
               <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
                 <div class="setting-info">
+                  <strong>🔴 Последние игры видят все игроки</strong>
+                  <small>Общая живая лента на главном экране</small>
+                </div>
+                <div class="setting-controls">
+                  <label class="switch"><input type="checkbox" id="ownLiveFeedOn" checked /><span class="switch-slider"></span></label>
+                </div>
+              </div>
+
+              <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div class="setting-info">
                   <strong>📢 Объявление на главном экране</strong>
                   <small>Показывается всем игрокам (оставьте пустым чтобы скрыть)</small>
                 </div>
@@ -365,6 +389,7 @@
           <div class="panel">
             <div class="bet-label"><span>Управление балансом игрока</span></div>
             <input type="number" id="adminTargetId" placeholder="Telegram ID игрока" />
+              <select id="admBalType" style="width:100%;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.35);color:#fff;font-weight:700;font-size:12.5px;"><option value="real">💵 Реальный баланс</option><option value="semi">💎 Полу-Демо баланс</option></select>
             <div class="bet-row">
               <div class="bet-input-wrap">
                 <input type="number" id="adminAmount" value="100" min="0" step="1" />
@@ -430,10 +455,11 @@
     <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')"><span class="ico" data-ico="profile" data-size="21"></span>Профиль</button>
   </nav>
 
-  <script src="/static/icons.js?v=7.3.0"></script>
-  <script src="/static/posters.js?v=7.3.0"></script>
-  <script src="/static/script.js?v=7.3.0"></script>
-  <script src="/static/audio_v7.js?v=7.3.0"></script>
-  <script src="/static/games_v6.js?v=7.3.0"></script>
+  <script src="/static/icons.js?v=8.0.1"></script>
+  <script src="/static/posters.js?v=8.0.1"></script>
+  <script src="/static/script.js?v=8.0.1"></script>
+  <script src="/static/audio_v7.js?v=8.0.1"></script>
+  <script src="/static/games_v6.js?v=8.0.1"></script>
+  <script src="/static/skins_v8.js?v=8.0.1"></script>
 </body>
 </html>

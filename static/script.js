@@ -1,3 +1,11 @@
+function fmtUSD(v) {
+  const n = Number(v || 0);
+  const sign = n < 0 ? "-" : "";
+  const parts = Math.abs(n).toFixed(2).split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return sign + "$" + parts.join(".");
+}
+window.fmtUSD = fmtUSD;
 const API_URL = "";
 document.body?.classList.remove("app-booting");
 const tg = window.Telegram ? window.Telegram.WebApp : null;
@@ -295,7 +303,7 @@ function saveJSON(key, val) {
 }
 
 let state = {
-  isDemo: false, demoBalance: 10000.00, realBalance: 0.00,
+  isDemo: false, playMode: "real", demoBalance: 10000.00, semiBalance: 1000.00, realBalance: 0.00,
   userId: null, username: "Игрок", gamesPlayed: 0, totalWon: 0,
   limits: {
     max_bet: 100, max_win: 1000,
@@ -557,18 +565,19 @@ async function apiFetch(path, options = {}) {
   const initData = tg && tg.initData ? tg.initData : "";
   const res = await fetch(API_URL + path, {
     ...options,
-    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData, ...(options.headers || {}) }
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData, ...(state.playMode === "semi" ? { "X-Play-Mode": "semi" } : {}), ...(options.headers || {}) }
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(parseApiError(data, res.status));
   return data;
 }
 
-function getBal() { return state.isDemo ? state.demoBalance : state.realBalance; }
+function getBal() { return state.playMode === "demo" || state.isDemo ? state.demoBalance : (state.playMode === "semi" ? state.semiBalance : state.realBalance); }
 
 function applyBalance(newBal) {
   const val = Math.max(0, Math.round(Number(newBal) * 100) / 100);
-  if (state.isDemo) state.demoBalance = val;
+  if (state.playMode === "demo" || state.isDemo) state.demoBalance = val;
+  else if (state.playMode === "semi") state.semiBalance = val;
   else state.realBalance = val;
   updateBalanceUI(true);
 }
@@ -577,6 +586,33 @@ function deductBetNow(bet) {
   const prev = getBal();
   applyBalance(prev - bet);
   return prev;
+}
+
+function setPlayMode(mode) {
+  state.playMode = mode;
+  state.isDemo = (mode === "demo");
+  ["real", "semi", "demo"].forEach(m => {
+    const b = document.getElementById("pmBtn-" + m);
+    if (b) b.classList.toggle("active", m === mode);
+  });
+  updateBalanceUI(true);
+  updateWalletUI();
+  const labels = { real: "💵 Реальный режим", semi: "💎 Полу-Демо (постоянный, без вывода)", demo: "🎮 Локальный Демо" };
+  showToast(labels[mode] || mode, "info");
+  if (state.currentGame === "skins_hub" && typeof openSkinsHubV8 === "function") openSkinsHubV8(skinsTabV8);
+}
+
+async function buySemiStars(stars) {
+  try {
+    const d = await apiFetch("/api/stars/invoice", { method: "POST", body: JSON.stringify({ stars, mode: "semi" }) });
+    if (d.invoice_url && tg && tg.openInvoice) {
+      tg.openInvoice(d.invoice_url, (st) => {
+        if (st === "paid") { showToast(`💎 Зачислено ${fmtUSD(stars * 100)} на Полу-Демо!`, "success"); fetchMe(); }
+      });
+    } else if (d.invoice_url) {
+      window.open(d.invoice_url, "_blank");
+    }
+  } catch (e) { showToast(e.message, "error"); }
 }
 
 function updateBalanceUI(bump = false) {
@@ -698,10 +734,10 @@ function showOutcome(elId, bet, win, extra = "", gameId = state.currentGame) {
     haptic("tap"); playSFX("tap");
     showBanner(elId, "warn", `${prefix}Возврат ставки $${win.toFixed(2)}`);
   } else if (win > 0 && win < bet) {
-    haptic("lose"); playSFX((!state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
+    haptic("lose"); playSFX((state.playMode === "real" && !state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "warn", `${prefix}Частичный возврат $${win.toFixed(2)} (-$${(bet - win).toFixed(2)})`);
   } else {
-    haptic("lose"); playSFX((!state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
+    haptic("lose"); playSFX((state.playMode === "real" && !state.isDemo && getBal() < 0.01 && state.limits.zero_sound_enabled !== false) ? "zero_balance" : "lose", { gain: 0.95 });
     showBanner(elId, "lose", `${prefix}Проигрыш -$${bet.toFixed(2)}`);
   }
 }
@@ -790,6 +826,8 @@ async function loadProfile() {
     state.userId = data.user_id;
     state.username = data.username || "Игрок";
     state.realBalance = data.balance;
+    if (data.semi_demo_balance != null) state.semiBalance = Number(data.semi_demo_balance);
+    if (typeof window.startLiveFeedLoopV8 === 'function') window.startLiveFeedLoopV8();
     state.gamesPlayed = data.games_played;
     state.totalWon = data.total_won;
     if (data.hilo_card) state.hiloCard = data.hilo_card;
@@ -902,7 +940,7 @@ function renderAdminUsers() {
     <div class="row-item" style="cursor:pointer;" onclick="pickAdminUser(${Number(u.user_id)})">
       <div>
         <strong>${idx + 1}. ${escHtml(u.username)}</strong>
-        <div style="color:var(--muted);font-size:11px;">ID: ${u.user_id} • Игр: ${u.games_played}</div>
+        <div style="color:var(--muted);font-size:11px;">ID: ${u.user_id} • Игр: ${u.games_played} • 💎 Полу-Демо: ${fmtUSD(u.semi_balance || 0)}</div>
       </div>
       <div style="color:#34d399;font-weight:900;">$${Number(u.balance).toFixed(2)}</div>
     </div>
@@ -1002,7 +1040,7 @@ function betControlsHTML(btnText, fnName, onBetInput = "checkCapHint()") {
     <div class="bet-row">
       <div class="bet-label">
         <span>Ставка ($) • ${maxBetTxt}</span>
-        <span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span>
+        <span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span>
       </div>
       <div class="bet-input-wrap">
         <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" oninput="${onBetInput}" />
@@ -1158,7 +1196,7 @@ function openGame(game) {
       <div class="bet-label"><span>Полоса: <b id="chickenStepLbl">0 / 12</b></span><span id="chickenMultLbl" style="color:var(--gold);">1.00x</span></div>
       <div class="cr-road-wrap" id="chickenRoadWrap"><div class="cr-road" id="chickenRoad"></div></div>
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -1188,7 +1226,7 @@ function openGame(game) {
       </div>
       <div class="mines-grid">${cells}</div>
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -1254,7 +1292,7 @@ function openGame(game) {
       <div class="bet-label"><span>Авто-вывод (0 = ручной вывод)</span><span>Лимит: ${maxWinTxt}</span></div>
       <input type="number" id="crashAuto" value="0" min="0" max="1000" step="0.1" placeholder="0 (отключён)" />
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -1384,7 +1422,7 @@ function openGame(game) {
       <div class="bet-label"><span>Этаж: <b id="towerFloorLbl">0 / 8</b></span><span id="towerMultLbl" style="color:var(--gold);">1.00x</span></div>
       <div class="tower-grid" id="towerGrid"></div>
       <div class="bet-row">
-        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -1460,7 +1498,7 @@ function openGame(game) {
         </div>
       </div>
       <div class="bet-row" id="bjBetWrap">
-        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Ставка ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -1557,7 +1595,7 @@ function openGame(game) {
       <div style="font-size:11.5px;color:var(--muted);text-align:center;">Собери 3 одинаковых символа — до 10x!</div>
       <div class="scratch-grid">${cells}</div>
       <div class="bet-row">
-        <div class="bet-label"><span>Цена билета ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: $${getBal().toFixed(2)}</span></div>
+        <div class="bet-label"><span>Цена билета ($) • ${maxBetTxt}</span><span class="bet-bal-live">Баланс: ${fmtUSD(getBal())}</span></div>
         <div class="bet-input-wrap">
           <input type="number" id="betInput" value="1" min="0.1" ${maxAttr} step="0.5" />
           <button class="chip-btn" onclick="multBet(0.5)">½</button>
@@ -4435,6 +4473,8 @@ function updateAnnouncementUI() {
 }
 function updateWalletUI() {
   updateAnnouncementUI();
+  const sb = document.getElementById("walletSemiBal"); if (sb) sb.textContent = fmtUSD(state.semiBalance);
+  if (typeof loadLiveFeedV8 === "function") loadLiveFeedV8();
   const minW = Number(state.limits.min_withdraw || 1);
   const wdOn = state.limits.withdrawals_enabled !== false;
   const lbl = document.getElementById("withdrawMinLbl");
@@ -4486,7 +4526,7 @@ async function adminAdjustBalance() {
     const mode = document.getElementById("adminMode").value;
     if (isNaN(target_user_id) || target_user_id <= 0) throw new Error("Введите Telegram ID игрока");
     if (isNaN(amount) || amount < 0) throw new Error("Введите корректную сумму");
-    const data = await apiFetch("/api/admin/balance", { method: "POST", body: JSON.stringify({ target_user_id, amount, mode }) });
+    const data = await apiFetch("/api/admin/balance", { method: "POST", body: JSON.stringify({ target_user_id, amount, mode, balance_type: document.getElementById("admBalType")?.value || "real" }) });
     showBanner("adminMsg", "win", `Новый баланс ID ${data.user_id}: $${Number(data.balance).toFixed(2)}`);
     showToast(`Баланс ID ${data.user_id} обновлён`, "success");
     loadProfile();
@@ -4919,6 +4959,7 @@ function applyOwnerSettingsToForm(st) {
   const bb = document.getElementById("ownBonusBuyOn"); if (bb) bb.checked = st.bonus_buy_enabled !== false;
   const pv = document.getElementById("ownPvPOn"); if (pv) pv.checked = st.pvp_enabled !== false;
   const an = document.getElementById("ownAnnouncement"); if (an) an.value = st.announcement_text || "";
+  const lf = document.getElementById("ownLiveFeedOn"); if (lf) lf.checked = st.live_feed_enabled !== false;
 
 }
 
@@ -4938,7 +4979,8 @@ async function saveOwnerSettings() {
       zero_sound_enabled: !!document.getElementById("ownZeroSoundOn")?.checked,
       bonus_buy_enabled: !!document.getElementById("ownBonusBuyOn")?.checked,
       pvp_enabled: !!document.getElementById("ownPvPOn")?.checked,
-      announcement_text: (document.getElementById("ownAnnouncement")?.value || "").trim()
+      announcement_text: (document.getElementById("ownAnnouncement")?.value || "").trim(),
+      live_feed_enabled: !!document.getElementById("ownLiveFeedOn")?.checked
     };
     const data = await ownerFetch("/api/owner/settings", {
       method: "POST",
@@ -4960,7 +5002,8 @@ async function saveOwnerSettings() {
         zero_sound_enabled: data.settings.zero_sound_enabled,
         bonus_buy_enabled: data.settings.bonus_buy_enabled,
         pvp_enabled: data.settings.pvp_enabled,
-        announcement_text: data.settings.announcement_text
+        announcement_text: data.settings.announcement_text,
+        live_feed_enabled: data.settings.live_feed_enabled
       };
     }
     updateWalletUI();

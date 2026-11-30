@@ -181,6 +181,12 @@ func (s *Server) routes() http.Handler {
 	// Профиль, лидеры, касса
 	mux.HandleFunc("GET /api/me", s.handleMe)
 	mux.HandleFunc("GET /api/leaderboard", s.handleLeaderboard)
+	mux.HandleFunc("GET /api/live_feed", s.handleLiveFeed)
+	mux.HandleFunc("GET /api/skins/catalog", s.handleSkinsCatalog)
+	mux.HandleFunc("GET /api/skins/inventory", s.handleSkinsInventory)
+	mux.HandleFunc("POST /api/skins/open", s.handleSkinsOpen)
+	mux.HandleFunc("POST /api/skins/sell", s.handleSkinsSell)
+	mux.HandleFunc("POST /api/skins/upgrade", s.handleSkinsUpgrade)
 	mux.HandleFunc("POST /api/withdraw", s.handleWithdraw)
 	mux.HandleFunc("POST /api/stars/invoice", s.handleStarsInvoice)
 
@@ -341,4 +347,25 @@ func main() {
 	case <-time.After(8 * time.Second):
 		log.Println("[WARN] Shutdown timed out waiting for background tasks")
 	}
+}
+func playModeMiddleware(next http.Handler) http.Handler {
+	semiBlockedPrefixes := []string{
+		"/api/play/mines/", "/api/play/crash/", "/api/play/tower/", "/api/play/blackjack/",
+		"/api/play/chicken/", "/api/play/cryptomines/", "/api/play/cryptomerge/",
+		"/api/play/penalty_series/", "/api/mp/", "/api/pvp/",
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Play-Mode") == "semi" {
+			if r.Method == http.MethodPost {
+				for _, p := range semiBlockedPrefixes {
+					if strings.HasPrefix(r.URL.Path, p) {
+						writeError(w, http.StatusBadRequest, "Эта игра доступна в Реальном или Демо режиме. В Полу-Демо работают все слоты, 30 кейсов скинов, Апгрейдер, Minecraft, Plinko, Dice, Limbo, Рулетка, Hi-Lo, Keno, Baccarat и др.")
+						return
+					}
+				}
+			}
+			r = r.WithContext(withSemiMode(r.Context(), true))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
