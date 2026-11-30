@@ -2,6 +2,8 @@
 
 let skinsCatalogV8 = { cases: [], skins: [] };
 let skinsInvV8 = [];
+let skinsDemoInvV8 = [];
+let skinsInvModeV8 = null;
 let skinsTabV8 = "cases"; // "cases" | "upgrader" | "inventory"
 let skinsFilterV8 = "all";
 let activeCaseV8 = null;
@@ -41,13 +43,16 @@ async function openSkinsHubV8(initialTab = "cases") {
   skinsTabV8 = initialTab;
   activeCaseV8 = null;
   if (typeof stopV6Loops === "function") stopV6Loops();
+  state.currentTab = "game";
   state.currentGame = "skins_hub";
-  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-  const gs = document.getElementById("screen-game");
+  document.querySelectorAll(".view").forEach(s => s.classList.remove("active"));
+  const gs = document.getElementById("view-game");
   if (gs) gs.classList.add("active");
-  const titleEl = document.getElementById("gameTitle");
+  document.querySelectorAll("nav .nav-btn").forEach(b => b.classList.toggle("active", b.id === "nav-skins"));
+  try { if (tg && tg.BackButton) tg.BackButton.show(); } catch {}
+  const titleEl = document.getElementById("activeGameTitle");
   if (titleEl) titleEl.textContent = "🎁 Скины & Апгрейдер";
-  const box = document.getElementById("gameBody");
+  const box = document.getElementById("gameContainer");
   if (!box) return;
   box.innerHTML = `<div class="skins-loading">Загрузка 30 кейсов и инвентаря...</div>`;
   try {
@@ -55,9 +60,13 @@ async function openSkinsHubV8(initialTab = "cases") {
       const cat = await apiFetch("/api/skins/catalog");
       skinsCatalogV8 = { cases: cat.cases || [], skins: cat.skins || [] };
     }
-    if (!state.isDemo) {
+    if (state.isDemo) {
+      skinsInvV8 = skinsDemoInvV8;
+      skinsInvModeV8 = "demo";
+    } else {
       const inv = await apiFetch("/api/skins/inventory");
       skinsInvV8 = inv.inventory || [];
+      skinsInvModeV8 = state.playMode || "real";
     }
   } catch (e) {
     showToast(e.message, "error");
@@ -77,7 +86,7 @@ function setSkinsFilterV8(f) {
 }
 
 function renderSkinsHubV8() {
-  const box = document.getElementById("gameBody");
+  const box = document.getElementById("gameContainer");
   if (!box || state.currentGame !== "skins_hub") return;
   const modeTag = state.playMode === "semi"
     ? `<span class="sk-mode-badge semi">💎 Полу-Демо (${fmtMoneyV8(getBal())})</span>`
@@ -381,6 +390,7 @@ async function runUpgradeV8() {
         new_skin = { ...upgTgtV8, id: Date.now(), case_id: "upgrader" };
         skinsInvV8.unshift(new_skin);
       }
+      skinsDemoInvV8 = skinsInvV8;
       data = { won, chance, roll, stop_angle: +(roll * 3.6).toFixed(2), new_skin };
     } else {
       data = await apiFetch("/api/skins/upgrade", {
@@ -483,7 +493,7 @@ window.startLiveFeedLoopV8 = function () {
   if (liveFeedTimerV8) clearInterval(liveFeedTimerV8);
   loadLiveFeedV8();
   liveFeedTimerV8 = setInterval(() => {
-    const lobby = document.getElementById("screen-lobby");
+    const lobby = document.getElementById("view-lobby");
     if (lobby && lobby.classList.contains("active")) loadLiveFeedV8();
   }, 9000);
 };

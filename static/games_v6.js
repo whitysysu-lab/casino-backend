@@ -142,7 +142,7 @@ function v6BonusBarHTML(fnName) {
       </button>
       <button class="bonus-pill buy-btn" id="v6BuyBtn" onclick="${fnName}('buy')">
         <span>🎁 КУПИТЬ БОНУСКУ</span>
-        <small id="v6BuyCost">$${(b * 50).toFixed(2)} (50×)</small>
+        <small id="v6BuyCost">${fmtUSD((b * 50))} (50×)</small>
       </button>
     </div>`;
 }
@@ -159,7 +159,7 @@ function toggleV6Ante() {
 function syncV6BuyCost() {
   const b = parseFloat((document.getElementById("betInput") || {}).value || "1") || 1;
   const el = document.getElementById("v6BuyCost");
-  if (el) el.textContent = `$${(b * 50).toFixed(2)} (50×)`;
+  if (el) el.textContent = `${fmtUSD((b * 50))} (50×)`;
 }
 
 function showSlotBigWin(boardId, title, val) {
@@ -167,7 +167,7 @@ function showSlotBigWin(boardId, title, val) {
   if (!board) return;
   const ov = document.createElement("div");
   ov.className = "slot-bigwin-overlay";
-  ov.innerHTML = `<div class="bw-title">${escHtml(title)}</div><div class="bw-val">+$${Number(val).toFixed(2)}</div>`;
+  ov.innerHTML = `<div class="bw-title">${escHtml(title)}</div><div class="bw-val">+${fmtUSD(Number(val))}</div>`;
   board.appendChild(ov);
   safeTimeout(() => ov.remove(), 1450);
 }
@@ -869,7 +869,7 @@ function startMPCrashRaf() {
           const b = st.my_bets && st.my_bets[String(slot)];
           if (b && !b.cashed_out && !b.lost) {
             const btn = document.getElementById(`csBtn${slot}`);
-            if (btn) btn.textContent = `ЗАБРАТЬ $${(b.bet * liveMult).toFixed(2)}`;
+            if (btn) btn.textContent = `ЗАБРАТЬ ${fmtUSD((b.bet * liveMult))}`;
           }
         });
       } else {
@@ -927,7 +927,7 @@ async function pollMPCrashState() {
         }
       } else if (b && b.cashed_out) {
         card.classList.remove("active-bet");
-        btn.textContent = `+$${Number(b.win).toFixed(2)} (${b.cashout_mult}×)`;
+        btn.textContent = `+${fmtUSD(Number(b.win))} (${b.cashout_mult}×)`;
         btn.className = "action-btn";
         btn.disabled = true;
         stLbl.textContent = "Забрано ✓";
@@ -953,7 +953,7 @@ async function pollMPCrashState() {
           feedEl.innerHTML = st.bets.map(b => {
             const badge = b.cashed_out
               ? `<span style="color:#00e701;font-family:var(--font-mono);">+${b.win.toFixed(2)}$ (${b.cashout_mult}×)</span>`
-              : (b.lost ? `<span style="color:#f43f5e;">💥</span>` : `<span style="color:var(--gold);">$${b.bet.toFixed(2)}</span>`);
+              : (b.lost ? `<span style="color:#f43f5e;">💥</span>` : `<span style="color:var(--gold);">${fmtUSD(b.bet)}</span>`);
             return `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> <small style="color:var(--muted);">#${b.slot}</small></span>${badge}</div>`;
           }).join("");
         }
@@ -978,7 +978,7 @@ async function handleMPCrashBtn(slot) {
       applyBalance(res.balance);
       playSFX("win");
       haptic("medium");
-      showToast(`Ставка #${slot}: +$${res.win.toFixed(2)} (${res.multiplier}×)!`, "success");
+      showToast(`Ставка #${slot}: +${fmtUSD(res.win)} (${res.multiplier}×)!`, "success");
       pollMPCrashState();
     } catch (e) { showToast(e.message, "error"); }
     return;
@@ -990,7 +990,7 @@ async function handleMPCrashBtn(slot) {
     const res = await apiFetch("/api/mp/crash/bet", { method: "POST", body: JSON.stringify({ bet, slot, auto_cashout: auto }) });
     applyBalance(res.balance);
     haptic("light");
-    showToast(`Ставка #${slot} ($${bet.toFixed(2)}) принята!`, "success");
+    showToast(`Ставка #${slot} (${fmtUSD(bet)}) принята!`, "success");
     pollMPCrashState();
   } catch (e) { showToast(e.message, "error"); }
 }
@@ -1464,7 +1464,7 @@ function renderPenaltyProV6(box, histHtml) {
     const cb = document.getElementById("penCashBtn");
     if (cb && penV6.step > 0) {
       cb.style.display = "block";
-      cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || penV6.bet * penV6.mult).toFixed(2)} (${penV6.mult}×)`;
+      cb.textContent = `ЗАБРАТЬ ${fmtUSD(Number(saved.potential_win || penV6.bet * penV6.mult))} (${penV6.mult}×)`;
     }
   }
 }
@@ -1560,7 +1560,7 @@ async function kickPenaltyV6(zone) {
     document.getElementById("penMultLbl").textContent = `${res.multiplier}× (след. ${res.next_mult}×)`;
     if (cashBtn) {
       cashBtn.style.display = "block";
-      cashBtn.textContent = `ЗАБРАТЬ $${Number(res.potential_win).toFixed(2)} (${res.multiplier}×)`;
+      cashBtn.textContent = `ЗАБРАТЬ ${fmtUSD(Number(res.potential_win))} (${res.multiplier}×)`;
     }
     playSFX("win");
   }
@@ -1624,7 +1624,7 @@ function renderCryptoMinesV6(box, histHtml) {
     const cb = document.getElementById("cmCashBtn");
     if (cb && cmV6.revealed.length > 0) {
       cb.style.display = "block";
-      cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || cmV6.bet * cmV6.mult).toFixed(2)} (${cmV6.mult}×)`;
+      cb.textContent = `ЗАБРАТЬ ${fmtUSD(Number(saved.potential_win || cmV6.bet * cmV6.mult))} (${cmV6.mult}×)`;
     }
   }
 }
@@ -1705,7 +1705,7 @@ async function revealCM(cell) {
     if (!state.isDemo) state.activeCryptoMines = { bet: cmV6.bet, mines_count: cmV6.minesCount, revealed: [...cmV6.revealed], multiplier: d.multiplier, potential_win: d.potential_win };
     if (el) { el.className = "mine-cell safe"; el.textContent = CRYPTO_ICONS[cell % CRYPTO_ICONS.length]; }
     document.getElementById("cmMultLbl").textContent = `${d.multiplier}×`;
-    if (cashBtn) { cashBtn.style.display = "block"; cashBtn.textContent = `ЗАБРАТЬ $${Number(d.potential_win).toFixed(2)} (${d.multiplier}×)`; }
+    if (cashBtn) { cashBtn.style.display = "block"; cashBtn.textContent = `ЗАБРАТЬ ${fmtUSD(Number(d.potential_win))} (${d.multiplier}×)`; }
     playSFX("win");
   }
 }
@@ -1788,7 +1788,7 @@ function renderCryptoMergeV6(box, histHtml) {
     const cb = document.getElementById("mgCashBtn");
     if (cb) {
       cb.disabled = mgV6.tier < 1;
-      if (mgV6.tier >= 1) cb.textContent = `ЗАБРАТЬ $${Number(saved.potential_win || mgV6.bet * mgV6.mult).toFixed(2)}`;
+      if (mgV6.tier >= 1) cb.textContent = `ЗАБРАТЬ ${fmtUSD(Number(saved.potential_win || mgV6.bet * mgV6.mult))}`;
     }
   }
 }
@@ -1901,7 +1901,7 @@ async function fuseMergeV6() {
     playSFX("win"); haptic("tap");
     spawnFloatTag("mgReactor", `${MERGE_TIERS[mgV6.tier].ico} ${d.multiplier}×`);
     const cb = document.getElementById("mgCashBtn");
-    if (cb) { cb.disabled = false; cb.textContent = `ЗАБРАТЬ $${Number(d.potential_win).toFixed(2)}`; }
+    if (cb) { cb.disabled = false; cb.textContent = `ЗАБРАТЬ ${fmtUSD(Number(d.potential_win))}`; }
   }
   updateMergeReactorUI();
 }
@@ -2260,7 +2260,7 @@ function startRaceRafV6() {
           const m = car === 1 ? c1Mult : c2Mult;
           if (b && !b.cashed_out && !b.lost && !busted) {
             const btn = document.getElementById(`rcBtn${car}`);
-            if (btn) btn.textContent = `ЗАБРАТЬ $${(b.bet * m).toFixed(2)}`;
+            if (btn) btn.textContent = `ЗАБРАТЬ ${fmtUSD((b.bet * m))}`;
           }
         });
       } else {
@@ -2342,7 +2342,7 @@ async function pollRaceStateV6() {
         }
       } else if (b && b.cashed_out) {
         card.classList.remove("active-bet");
-        btn.textContent = `+$${Number(b.win).toFixed(2)} (${b.cashout_mult}×)`;
+        btn.textContent = `+${fmtUSD(Number(b.win))} (${b.cashout_mult}×)`;
         btn.className = "action-btn";
         btn.disabled = true;
         stLbl.textContent = "Ушёл от копов ✓";
@@ -2376,7 +2376,7 @@ async function pollRaceStateV6() {
             const carTag = b.car === 1 ? `<span style="color:#f87171;">🏎️#1</span>` : `<span style="color:#4ade80;">🚗#2</span>`;
             const badge = b.cashed_out
               ? `<span style="color:#00e701;font-family:var(--font-mono);">+${Number(b.win).toFixed(2)}$ (${b.cashout_mult}×)</span>`
-              : (b.lost ? `<span style="color:#f43f5e;">🚨</span>` : `<span style="color:var(--gold);">$${Number(b.bet).toFixed(2)}</span>`);
+              : (b.lost ? `<span style="color:#f43f5e;">🚨</span>` : `<span style="color:var(--gold);">${fmtUSD(Number(b.bet))}</span>`);
             return `<div class="mp-feed-row"><span><b>${escHtml(b.username)}</b> ${carTag}</span>${badge}</div>`;
           }).join("");
         }
@@ -2402,7 +2402,7 @@ async function handleMPRaceBtn(car) {
       applyBalance(res.balance);
       playSFX("win");
       haptic("medium");
-      showToast(`Авто #${car}: +$${Number(res.win).toFixed(2)} (${res.multiplier}×)!`, "success");
+      showToast(`Авто #${car}: +${fmtUSD(Number(res.win))} (${res.multiplier}×)!`, "success");
       pollRaceStateV6();
     } catch (e) { showToast(e.message, "error"); }
     return;
@@ -2417,7 +2417,7 @@ async function handleMPRaceBtn(car) {
     });
     applyBalance(res.balance);
     haptic("light");
-    showToast(`Ставка на Авто #${car} ($${bet.toFixed(2)}) принята!`, "success");
+    showToast(`Ставка на Авто #${car} (${fmtUSD(bet)}) принята!`, "success");
     pollRaceStateV6();
   } catch (e) { showToast(e.message, "error"); }
 }
@@ -2691,11 +2691,11 @@ async function playMinecraftV6() {
         spawnFloatTag("mcStage", `ПОЧИНКА 100%`);
       } else if (ev.event === "broken") {
         playMCSfx("broken"); haptic("lose");
-        spawnFloatTag("mcStage", blockPay > 0 ? `+$${blockPay.toFixed(2)} • Кирка сломалась!` : "Кирка сломалась!");
+        spawnFloatTag("mcStage", blockPay > 0 ? `+${fmtUSD(blockPay)} • Кирка сломалась!` : "Кирка сломалась!");
       } else {
         playMCSfx(ev.block_id === "diamond" || ev.block_id === "gold" ? "ore" : "hit");
         if (blockPay > 0) {
-          spawnFloatTag("mcStage", `+$${blockPay.toFixed(2)}`);
+          spawnFloatTag("mcStage", `+${fmtUSD(blockPay)}`);
         }
       }
 
@@ -2705,7 +2705,7 @@ async function playMinecraftV6() {
         badgeEl.style.color = tUI.color;
       }
       if (lootEl) {
-        lootEl.textContent = `$${cumWin.toFixed(2)}`;
+        lootEl.textContent = `${fmtUSD(cumWin)}`;
         lootEl.classList.remove("mc-loot-pop");
         void lootEl.offsetWidth;
         lootEl.classList.add("mc-loot-pop");
@@ -2719,7 +2719,7 @@ async function playMinecraftV6() {
       if (trailEl) {
         const chip = document.createElement("span");
         chip.className = "mc-trail-chip";
-        chip.innerHTML = `${mcBlockSVG(ev.block_id, 18)}<span>${blockPay > 0 ? `+$${blockPay.toFixed(2)}` : bUI.short}</span>`;
+        chip.innerHTML = `${mcBlockSVG(ev.block_id, 18)}<span>${blockPay > 0 ? `+${fmtUSD(blockPay)}` : bUI.short}</span>`;
         trailEl.appendChild(chip);
         trailEl.scrollLeft = trailEl.scrollWidth;
       }
@@ -2786,7 +2786,7 @@ function renderPvPRematchBannerV6() {
   el.innerHTML = `
     <div class="pvp-rematch-banner">
       <div class="prb-title">⚔️ ${escHtml(inc.from_name)} предлагает РЕВАНШ!</div>
-      <div class="prb-sub">${gNames[inc.game_type] || inc.game_type} • Ставка $${Number(inc.bet).toFixed(2)} (выигрыш $${(inc.bet * 1.9).toFixed(2)})</div>
+      <div class="prb-sub">${gNames[inc.game_type] || inc.game_type} • Ставка ${fmtUSD(Number(inc.bet))} (выигрыш ${fmtUSD((inc.bet * 1.9))})</div>
       <div class="btn-row" style="margin-top:8px;">
         <button class="action-btn success" onclick="respondPvPRematchV6(${inc.id}, true)">✅ ПРИНЯТЬ</button>
         <button class="action-btn danger-soft" onclick="respondPvPRematchV6(${inc.id}, false)">✕ ОТКЛОНИТЬ</button>
@@ -2822,7 +2822,7 @@ function renderPvPDuelStageV6() {
       </div>
       <div class="pvp-wait-txt">Ожидаем второго игрока в комнате #${r.id}...</div>
     `;
-    btnsHtml = `<button class="action-btn danger" onclick="cancelPvPRoomV6(${r.id})">✕ ОТМЕНИТЬ И ВЕРНУТЬ $${r.bet.toFixed(2)}</button>`;
+    btnsHtml = `<button class="action-btn danger" onclick="cancelPvPRoomV6(${r.id})">✕ ОТМЕНИТЬ И ВЕРНУТЬ ${fmtUSD(r.bet)}</button>`;
   } else if (r.state === "rematch_waiting") {
     centerHtml = `
       <div class="pvp-radar-wrap">
@@ -2841,12 +2841,12 @@ function renderPvPDuelStageV6() {
   } else {
     centerHtml = `
       <div class="pvp-res-badge ${r.i_won ? 'win' : 'lose'}">
-        ${r.i_won ? `🏆 ПОБЕДА! +$${Number(r.payout || potWin).toFixed(2)}` : `😔 ПОРАЖЕНИЕ (-$${r.bet.toFixed(2)})`}
+        ${r.i_won ? `🏆 ПОБЕДА! +${fmtUSD(Number(r.payout || potWin))}` : `😔 ПОРАЖЕНИЕ (-${fmtUSD(r.bet)})`}
       </div>
       <div class="pvp-res-detail">${escHtml(r.detail || "")}</div>
     `;
     const rematchBtn = r.opponent_id
-      ? `<button class="action-btn success" onclick="offerPvPRematchV6()">⚔️ РЕВАНШ ($${r.bet.toFixed(2)})</button>`
+      ? `<button class="action-btn success" onclick="offerPvPRematchV6()">⚔️ РЕВАНШ (${fmtUSD(r.bet)})</button>`
       : "";
     btnsHtml = `
       <div class="btn-row">
@@ -2860,7 +2860,7 @@ function renderPvPDuelStageV6() {
     <div class="pvp-duel-stage">
       <div class="pvp-duel-top">
         <span>${gNames[r.game_type] || r.game_type}${r.id ? ` • Комната #${r.id}` : ""}</span>
-        <span style="color:var(--gold);font-family:var(--font-mono);">Банк $${potWin.toFixed(2)}</span>
+        <span style="color:var(--gold);font-family:var(--font-mono);">Банк ${fmtUSD(potWin)}</span>
       </div>
       <div class="pvp-versus-row">
         <div class="pvp-fighter me"><div class="pvp-avatar">😎</div><div class="pvp-fname">${myName}</div></div>
@@ -3013,16 +3013,16 @@ async function loadPvPRoomsV6() {
         const isMine = Number(r.creator_id) === myId;
         const btn = isMine
           ? `<button class="mini-btn no" onclick="cancelPvPRoomV6(${r.id})">Отмена</button>`
-          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id})">ИГРАТЬ $${r.bet.toFixed(2)}</button>`;
+          : `<button class="mini-btn ok" onclick="joinPvPRoomV6(${r.id})">ИГРАТЬ ${fmtUSD(r.bet)}</button>`;
         return `<div class="pvp-room-card">
-          <div><b>${names[r.game_type] || r.game_type}</b> • <span style="color:var(--volt);font-family:var(--font-mono);">$${r.bet.toFixed(2)}</span><div style="font-size:11px;color:var(--muted);">Создал: ${escHtml(r.creator_name)}</div></div>
+          <div><b>${names[r.game_type] || r.game_type}</b> • <span style="color:var(--volt);font-family:var(--font-mono);">${fmtUSD(r.bet)}</span><div style="font-size:11px;color:var(--muted);">Создал: ${escHtml(r.creator_name)}</div></div>
           ${btn}
         </div>`;
       }).join("") : `<div style="color:var(--muted);font-size:12px;padding:6px 0;">Нет открытых комнат — создайте первую!</div>`;
     }
     if (recEl) {
       recEl.innerHTML = (d.recent && d.recent.length) ? d.recent.slice(0, 10).map(r =>
-        `<div class="row-item"><span style="font-size:11.5px;">${escHtml(r.result_detail)}</span><span style="color:var(--gold);font-family:var(--font-mono);font-size:11.5px;">$${(r.bet * 1.9).toFixed(2)}</span></div>`
+        `<div class="row-item"><span style="font-size:11.5px;">${escHtml(r.result_detail)}</span><span style="color:var(--gold);font-family:var(--font-mono);font-size:11.5px;">${fmtUSD((r.bet * 1.9))}</span></div>`
       ).join("") : "";
     }
   } catch {}

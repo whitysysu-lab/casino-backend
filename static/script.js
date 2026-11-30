@@ -589,17 +589,29 @@ function deductBetNow(bet) {
 }
 
 function setPlayMode(mode) {
+  if (state.busy || plinkoState.balls.length > 0 || plinkoState.requesting) {
+    showToast("Дождитесь окончания текущего раунда", "warn");
+    return;
+  }
   state.playMode = mode;
   state.isDemo = (mode === "demo");
+  if (state.isDemo && state.demoBalance < 10) state.demoBalance = 10000.00;
   ["real", "semi", "demo"].forEach(m => {
     const b = document.getElementById("pmBtn-" + m);
     if (b) b.classList.toggle("active", m === mode);
   });
   updateBalanceUI(true);
   updateWalletUI();
-  const labels = { real: "💵 Реальный режим", semi: "💎 Полу-Демо (постоянный, без вывода)", demo: "🎮 Локальный Демо" };
-  showToast(labels[mode] || mode, "info");
-  if (state.currentGame === "skins_hub" && typeof openSkinsHubV8 === "function") openSkinsHubV8(skinsTabV8);
+  haptic("tap"); playSFX("tap");
+  const labels = { real: "💵 Реальный режим", semi: "💎 Полу-Демо (постоянный, без вывода)", demo: "🎮 Локальный Демо ($10 000)" };
+  showToast(labels[mode] || mode, mode === "real" ? "success" : "info");
+  if (state.currentGame === "skins_hub" && typeof openSkinsHubV8 === "function") {
+    openSkinsHubV8(typeof skinsTabV8 !== "undefined" ? skinsTabV8 : "cases");
+  } else if (state.currentTab === "game" && state.currentGame) {
+    openGame(state.currentGame);
+  } else {
+    renderGamesGrid();
+  }
 }
 
 async function buySemiStars(stars) {
@@ -607,7 +619,7 @@ async function buySemiStars(stars) {
     const d = await apiFetch("/api/stars/invoice", { method: "POST", body: JSON.stringify({ stars, mode: "semi" }) });
     if (d.invoice_url && tg && tg.openInvoice) {
       tg.openInvoice(d.invoice_url, (st) => {
-        if (st === "paid") { showToast(`💎 Зачислено ${fmtUSD(stars * 100)} на Полу-Демо!`, "success"); fetchMe(); }
+        if (st === "paid") { showToast(`💎 Зачислено ${fmtUSD(stars * 100)} на Полу-Демо!`, "success"); loadProfile(); }
       });
     } else if (d.invoice_url) {
       window.open(d.invoice_url, "_blank");
@@ -616,16 +628,19 @@ async function buySemiStars(stars) {
 }
 
 function updateBalanceUI(bump = false) {
-  const balStr = getBal().toFixed(2);
-  document.getElementById("balanceDisplay").textContent = balStr;
-  document.querySelectorAll(".bet-bal-live").forEach(el => { el.textContent = `Баланс: $${balStr}`; });
+  const balFormatted = fmtUSD(getBal());
+  const balPlain = balFormatted.replace(/^\$/, "");
+  document.getElementById("balanceDisplay").textContent = balPlain;
+  document.querySelectorAll(".bet-bal-live").forEach(el => { el.textContent = `Баланс: ${balFormatted}`; });
   const pill = document.getElementById("demoToggle");
-  pill.textContent = state.isDemo ? "ДЕМО ВКЛ" : "ДЕМО ВЫКЛ";
-  pill.classList.toggle("active", state.isDemo);
+  if (pill) {
+    pill.textContent = state.playMode === "demo" ? "ДЕМО ВКЛ" : (state.playMode === "semi" ? "ПОЛУ-ДЕМО" : "ДЕМО ВЫКЛ");
+    pill.classList.toggle("active", state.playMode !== "real");
+  }
   const mt = document.getElementById("gameModeTag");
   if (mt) {
-    mt.textContent = state.isDemo ? "ДЕМО" : "РЕАЛ";
-    mt.classList.toggle("demo", state.isDemo);
+    mt.textContent = state.playMode === "demo" ? "ДЕМО" : (state.playMode === "semi" ? "ПОЛУ-ДЕМО" : "РЕАЛ");
+    mt.classList.toggle("demo", state.playMode !== "real");
   }
   if (bump) {
     const b = document.getElementById("balanceBox");
@@ -635,20 +650,7 @@ function updateBalanceUI(bump = false) {
 }
 
 function toggleDemo() {
-  if (state.busy || plinkoState.balls.length > 0 || plinkoState.requesting) {
-    showToast("Дождитесь окончания текущего раунда", "warn");
-    return;
-  }
-  state.isDemo = !state.isDemo;
-  if (state.isDemo && state.demoBalance < 10) state.demoBalance = 10000.00;
-  updateBalanceUI(true);
-  haptic("tap"); playSFX("tap");
-  showToast(state.isDemo ? "Включён демо-режим ($10 000)" : "Включён реальный режим", state.isDemo ? "warn" : "success");
-  if (state.currentTab === "game" && state.currentGame) {
-    openGame(state.currentGame);
-  } else {
-    renderGamesGrid();
-  }
+  setPlayMode(state.playMode === "demo" ? "real" : "demo");
 }
 
 function showBanner(elId, type, text) {
