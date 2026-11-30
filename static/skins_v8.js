@@ -1,4 +1,4 @@
-// ==================== T CASINO v8.0 — 30 SKIN CASES + INVENTORY + CIRCULAR UPGRADER + LIVE FEED ====================
+// ==================== T CASINO v8.0.5 — 30 SKIN CASES + PRO VECTOR GRAPHICS + EXACT ROULETTE + UPGRADER ====================
 
 let skinsCatalogV8 = { cases: [], skins: [] };
 let skinsInvV8 = [];
@@ -11,6 +11,7 @@ let upgSrcV8 = null;
 let upgTgtV8 = null;
 let skinsBusyV8 = false;
 let liveFeedTimerV8 = null;
+let _svgUidV8 = 0;
 
 function fmtMoneyV8(v) {
   if (typeof window.fmtUSD === "function") return window.fmtUSD(v);
@@ -20,20 +21,144 @@ function fmtMoneyV8(v) {
   return "$" + parts.join(".");
 }
 
-function skinWeaponSVG(weapon, color = "#38bdf8") {
+function _skinPaletteV8(skinName = "", fallback = "#38bdf8") {
+  const s = (skinName || "").toLowerCase();
+  if (s.includes("градиент") || s.includes("мрамор")) return ["#f43f5e", "#f59e0b", "#8b5cf6"];
+  if (s.includes("изумруд") || s.includes("гамма") || s.includes("малахит") || s.includes("яд") || s.includes("кислот") || s.includes("живая")) return ["#10b981", "#34d399", "#047857"];
+  if (s.includes("сапфир") || s.includes("кобальт") || s.includes("синий") || s.includes("голубой")) return ["#2563eb", "#38bdf8", "#1e3a8a"];
+  if (s.includes("рубин") || s.includes("кровав") || s.includes("красн") || s.includes("демон") || s.includes("вой")) return ["#e11d48", "#fb7185", "#881337"];
+  if (s.includes("золот") || s.includes("принц") || s.includes("дракон") || s.includes("легенд") || s.includes("тигр") || s.includes("арабеск")) return ["#f59e0b", "#fde047", "#b45309"];
+  if (s.includes("неон") || s.includes("кибер") || s.includes("синт") || s.includes("гипер") || s.includes("ультра") || s.includes("порок") || s.includes("сакура")) return ["#ec4899", "#a855f7", "#22d3ee"];
+  if (s.includes("лёд") || s.includes("лед") || s.includes("иней") || s.includes("снеж") || s.includes("метель") || s.includes("поляр")) return ["#38bdf8", "#e0f2fe", "#0284c7"];
+  if (s.includes("огн") || s.includes("плам") || s.includes("вулкан") || s.includes("инферно") || s.includes("угл") || s.includes("адск")) return ["#f97316", "#facc15", "#dc2626"];
+  if (s.includes("азимов")) return ["#f97316", "#f8fafc", "#1e293b"];
+  if (s.includes("допплер") || s.includes("космос") || s.includes("туман") || s.includes("звёзд") || s.includes("пандор")) return ["#7c3aed", "#c084fc", "#312e81"];
+  if (s.includes("ноч") || s.includes("тень") || s.includes("графит") || s.includes("чёрн") || s.includes("ворон")) return ["#475569", "#94a3b8", "#0f172a"];
+  return [fallback, "#f8fafc", fallback];
+}
+
+function skinWeaponSVG(weapon, color = "#38bdf8", skinName = "", size = "md") {
   const w = (weapon || "").toLowerCase();
-  let path = "M6 20 L22 14 L46 14 L54 18 L52 24 L40 24 L36 32 L28 32 L30 24 L14 26 L6 24 Z"; // rifle
-  if (w.includes("knife") || w.includes("karambit") || w.includes("bayonet") || w.includes("daggers")) {
-    path = "M10 34 L22 24 C32 14 44 10 56 12 C48 22 38 28 26 30 L16 38 Z"; // blade
+  const uid = "skg" + (++_svgUidV8);
+  const [c1, c2, c3] = _skinPaletteV8(skinName, color);
+  const dims = size === "lg" ? 'width="136" height="82"' : (size === "sm" ? 'width="74" height="46"' : 'width="96" height="58"');
+
+  let body = "";
+  if (w.includes("karambit") || w.includes("talon")) {
+    body = `
+      <path d="M18 52 C34 46 56 36 74 20 C84 12 96 10 108 14 C94 26 76 42 54 50 C42 54 30 56 18 52 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.4"/>
+      <path d="M22 50 C44 43 70 28 102 15" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.3" fill="none"/>
+      <path d="M14 54 C16 46 22 44 29 47 L38 54 C30 58 21 60 14 54 Z" fill="#1e293b" stroke="${c1}" stroke-width="1.4"/>
+      <circle cx="15" cy="57" r="6" fill="none" stroke="${c2}" stroke-width="3"/>
+    `;
+  } else if (w.includes("butterfly")) {
+    body = `
+      <path d="M52 34 L108 18 C104 28 92 36 74 39 L52 40 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.75" stroke-width="1.4"/>
+      <path d="M56 35 L103 21" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.2"/>
+      <rect x="12" y="21" width="42" height="9" rx="4" transform="rotate(-14 33 25)" fill="#1e293b" stroke="${c1}" stroke-width="1.6"/>
+      <rect x="12" y="42" width="42" height="9" rx="4" transform="rotate(14 33 46)" fill="#0f172a" stroke="${c2}" stroke-width="1.6"/>
+      <circle cx="22" cy="28" r="1.8" fill="${c2}"/><circle cx="32" cy="25" r="1.8" fill="${c2}"/>
+      <circle cx="22" cy="44" r="1.8" fill="${c1}"/><circle cx="32" cy="47" r="1.8" fill="${c1}"/>
+      <circle cx="51" cy="36" r="3" fill="#e2e8f0"/>
+    `;
+  } else if (w.includes("daggers")) {
+    body = `
+      <g transform="translate(8,4)">
+        <path d="M18 18 L52 10 L42 28 L18 26 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.3"/>
+        <rect x="10" y="13" width="9" height="18" rx="3" fill="#1e293b" stroke="${c1}" stroke-width="1.5"/>
+        <path d="M54 44 L98 34 L86 54 L54 52 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.3"/>
+        <rect x="46" y="39" width="9" height="18" rx="3" fill="#1e293b" stroke="${c2}" stroke-width="1.5"/>
+      </g>
+    `;
+  } else if (w.includes("knife") || w.includes("bayonet")) {
+    body = `
+      <path d="M44 30 L108 22 C106 32 95 40 76 42 L44 42 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.75" stroke-width="1.4"/>
+      <path d="M52 29 L62 27 L64 30 L74 26 L76 29 L88 25" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.2" fill="none"/>
+      <rect x="40" y="24" width="6" height="24" rx="2" fill="#e2e8f0"/>
+      <path d="M12 31 H40 V41 H14 C10 41 9 33 12 31 Z" fill="#1e293b" stroke="${c1}" stroke-width="1.6"/>
+      <path d="M18 31 V41 M24 31 V41 M30 31 V41 M36 31 V41" stroke="${c2}" stroke-opacity="0.55" stroke-width="1.4"/>
+    `;
   } else if (w.includes("gloves") || w.includes("wraps")) {
-    path = "M18 12 H24 V24 H27 V10 H33 V24 H36 V11 H42 V25 H45 V16 H50 V34 C50 40 44 44 34 44 H26 C18 44 14 38 14 30 V18 H18 Z"; // glove
+    body = `
+      <g transform="translate(8,4)">
+        <path d="M22 24 V12 C22 10 27 10 27 12 V24 M28 22 V8 C28 6 34 6 34 8 V22 M35 22 V9 C35 7 41 7 41 9 V23 M42 25 V14 C42 12 47 12 47 14 V32 C47 45 40 52 28 52 H20 C13 52 10 45 10 36 V26 C10 23 15 23 16 26 L19 32 V24 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.4"/>
+        <rect x="15" y="45" width="27" height="7" rx="3" fill="#0f172a" stroke="${c2}" stroke-width="1.3"/>
+        <path d="M64 26 V14 C64 12 69 12 69 14 V26 M70 24 V10 C70 8 76 8 76 10 V24 M77 24 V11 C77 9 83 9 83 11 V25 M84 27 V16 C84 14 89 14 89 16 V34 C89 47 82 54 70 54 H62 C55 54 52 47 52 38 V28 C52 25 57 25 58 28 L61 34 V26 Z" fill="url(#${uid})" fill-opacity="0.85" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.4"/>
+        <rect x="57" y="47" width="27" height="7" rx="3" fill="#0f172a" stroke="${c1}" stroke-width="1.3"/>
+      </g>
+    `;
   } else if (w.includes("awp") || w.includes("ssg")) {
-    path = "M4 24 L18 18 H32 V14 H42 V18 H58 V22 H42 L38 30 H30 L32 23 H16 L8 28 Z"; // sniper
-  } else if (w.includes("glock") || w.includes("usp") || w.includes("p250") || w.includes("eagle") || w.includes("tec") || w.includes("five")) {
-    path = "M14 14 H48 V22 H34 L30 36 H20 L24 22 H14 Z"; // pistol
+    body = `
+      <rect x="74" y="29" width="42" height="4.5" rx="1.5" fill="#cbd5e1"/>
+      <rect x="111" y="27.5" width="6" height="7.5" rx="1" fill="#475569"/>
+      <path d="M8 32 L28 28 H76 V38 H56 L51 48 H42 L45 39 H26 L12 46 L6 43 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.3"/>
+      <rect x="38" y="15" width="32" height="8" rx="3" fill="#0f172a" stroke="${c2}" stroke-width="1.5"/>
+      <circle cx="68" cy="19" r="3" fill="${c1}"/>
+      <rect x="46" y="23" width="3.5" height="5" fill="#94a3b8"/>
+      <rect x="58" y="23" width="3.5" height="5" fill="#94a3b8"/>
+      <rect x="53" y="38" width="9" height="10" rx="1.5" fill="#1e293b"/>
+    `;
+  } else if (w.includes("ak-47")) {
+    body = `
+      <rect x="76" y="27" width="36" height="4" rx="1.5" fill="#94a3b8"/>
+      <rect x="76" y="23" width="24" height="3" rx="1" fill="#64748b"/>
+      <path d="M108 27 L111 21 L113 27 Z" fill="#cbd5e1"/>
+      <path d="M8 34 L28 28 H78 V38 H50 L45 48 H37 L40 38 H26 L10 47 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.3"/>
+      <path d="M56 38 L66 56 L58 59 L48 38 Z" fill="#1e293b" stroke="${c2}" stroke-width="1.4"/>
+      <rect x="33" y="29" width="22" height="5" rx="1" fill="#0f172a" fill-opacity="0.35"/>
+    `;
+  } else if (w.includes("m4a1") || w.includes("m4a4")) {
+    const sup = w.includes("m4a1") ? `<rect x="92" y="26" width="24" height="7" rx="2.5" fill="#1e293b" stroke="${c2}" stroke-width="1.3"/>` : `<rect x="92" y="27.5" width="20" height="4" rx="1" fill="#94a3b8"/>`;
+    body = `
+      ${sup}
+      <path d="M10 29 H30 V25 H74 L92 27 V36 H74 L70 38 H50 L46 49 H38 L41 38 H28 L10 42 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.3"/>
+      <rect x="34" y="21" width="28" height="4" rx="1.5" fill="#0f172a" stroke="${c1}" stroke-width="1.2"/>
+      <path d="M56 38 L62 55 H54 L49 38 Z" fill="#1e293b" stroke="${c2}" stroke-width="1.3"/>
+    `;
+  } else if (w.includes("eagle")) {
+    body = `
+      <path d="M24 20 H94 L98 28 L94 34 H56 L48 56 H32 L40 34 H24 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.75" stroke-width="1.5"/>
+      <rect x="28" y="23" width="60" height="4" rx="1.5" fill="#ffffff" fill-opacity="0.22"/>
+      <path d="M52 34 H64 L60 42 H50 Z" fill="none" stroke="#cbd5e1" stroke-width="1.6"/>
+      <rect x="34" y="38" width="12" height="15" rx="2" fill="#0f172a" fill-opacity="0.5"/>
+    `;
+  } else if (w.includes("glock") || w.includes("usp") || w.includes("p250") || w.includes("p2000") || w.includes("five") || w.includes("tec")) {
+    const sup = w.includes("usp") ? `<rect x="82" y="22" width="26" height="7" rx="2.5" fill="#1e293b" stroke="${c2}" stroke-width="1.3"/>` : "";
+    body = `
+      ${sup}
+      <path d="M26 21 H84 V33 H54 L47 55 H33 L39 33 H26 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.4"/>
+      <path d="M31 24 H79" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.6"/>
+      <path d="M51 33 H62 L59 41 H49 Z" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+    `;
+  } else if (w.includes("mp9") || w.includes("mac") || w.includes("ump") || w.includes("mp7") || w.includes("p90")) {
+    body = `
+      <rect x="80" y="28" width="22" height="4.5" rx="1.5" fill="#94a3b8"/>
+      <path d="M20 26 H82 V40 H60 L56 54 H46 L49 40 H36 L31 53 H23 L27 40 H20 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.3"/>
+      <rect x="32" y="22" width="38" height="4" rx="1.5" fill="#0f172a" stroke="${c2}" stroke-width="1.2"/>
+    `;
+  } else {
+    body = `
+      <rect x="82" y="27" width="26" height="4.5" rx="1.5" fill="#94a3b8"/>
+      <path d="M12 29 H84 V40 H58 L54 52 H45 L48 40 H26 L12 45 Z" fill="url(#${uid})" stroke="#f8fafc" stroke-opacity="0.65" stroke-width="1.3"/>
+      <rect x="36" y="20" width="28" height="6" rx="2" fill="#0f172a" stroke="${c2}" stroke-width="1.3"/>
+      <path d="M62 40 L67 54 H59 L55 40 Z" fill="#1e293b" stroke="${c1}" stroke-width="1.3"/>
+    `;
   }
-  return `<svg width="56" height="44" viewBox="0 0 64 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="${path}" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="2.2" stroke-linejoin="round"/>
+
+  return `<svg ${dims} viewBox="0 0 120 72" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 4px 10px ${color}66);">
+    <defs>
+      <linearGradient id="${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${c1}"/>
+        <stop offset="52%" stop-color="${c2}"/>
+        <stop offset="100%" stop-color="${c3}"/>
+      </linearGradient>
+      <radialGradient id="${uid}bg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.30"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="60" cy="38" rx="48" ry="26" fill="url(#${uid}bg)"/>
+    ${body}
   </svg>`;
 }
 
@@ -139,7 +264,7 @@ function renderCasesGridV8(cont) {
         const topItem = c.items[c.items.length - 1];
         return `<div class="sk-case-card" style="--ac:${c.accent};" onclick="selectCaseV8('${c.id}')">
           <div class="sk-case-tag">${escHtml(c.tag)}</div>
-          <div class="sk-case-art">${skinWeaponSVG(topItem.weapon, c.accent)}</div>
+          <div class="sk-case-art">${skinWeaponSVG(topItem.weapon, c.accent, topItem.name, "md")}</div>
           <div class="sk-case-name">${escHtml(c.name)}</div>
           <div class="sk-case-max">до ${fmtMoneyV8(topItem.price)}</div>
           <div class="sk-case-price">${fmtMoneyV8(c.price)}</div>
@@ -162,16 +287,16 @@ function renderSingleCaseV8(cont, c) {
         <div class="sk-cv-title" style="color:${c.accent};">${escHtml(c.name)} • ${fmtMoneyV8(c.price)}</div>
       </div>
       <div class="case-strip-wrap sk-roulette-wrap">
-        <div class="roul-pointer"></div>
-        <div class="roul-strip" id="skCaseStrip"></div>
+        <div class="roul-pointer sk-roul-pointer"></div>
+        <div class="roul-strip sk-roul-strip" id="skCaseStrip"></div>
       </div>
       <button id="skOpenBtn" class="action-btn" onclick="openSkinCaseV8('${c.id}')">🎁 ОТКРЫТЬ КЕЙС (${fmtMoneyV8(c.price)})</button>
       <div id="skDropBox"></div>
       <div class="section-title" style="margin-top:12px;"><span>СОДЕРЖИМОЕ КЕЙСА (7 СКИНОВ)</span></div>
       <div class="sk-loot-grid">
         ${c.items.map(it => `
-          <div class="sk-item-card" style="border-color:${it.color}66;">
-            ${skinWeaponSVG(it.weapon, it.color)}
+          <div class="sk-item-card" style="--rc:${it.color};border-color:${it.color}77;">
+            ${skinWeaponSVG(it.weapon, it.color, it.name, "md")}
             <div class="ski-weap">${escHtml(it.weapon)}</div>
             <div class="ski-name" style="color:${it.color};">${escHtml(it.name)}</div>
             <div class="ski-price">${fmtMoneyV8(it.price)}</div>
@@ -183,16 +308,19 @@ function renderSingleCaseV8(cont, c) {
   fillSkinCaseStripV8(c, null);
 }
 
+const SK_WIN_INDEX_V8 = 34;
+
 function fillSkinCaseStripV8(c, winItem) {
   const strip = document.getElementById("skCaseStrip");
   if (!strip) return;
-  const arr = Array.from({ length: 44 }, () => c.items[Math.floor(Math.random() * c.items.length)]);
-  if (winItem) arr[34] = winItem;
-  strip.innerHTML = arr.map(it => `
-    <div class="case-item sk-strip-item" style="border-bottom:3px solid ${it.color};">
-      ${skinWeaponSVG(it.weapon, it.color)}
-      <div class="ci-name">${escHtml(it.name)}</div>
-      <div class="ci-mult">${fmtMoneyV8(it.price)}</div>
+  const arr = Array.from({ length: 48 }, () => c.items[Math.floor(Math.random() * c.items.length)]);
+  if (winItem) arr[SK_WIN_INDEX_V8] = winItem;
+  strip.innerHTML = arr.map((it, idx) => `
+    <div class="sk-strip-item" data-idx="${idx}" style="--rc:${it.color};border-bottom:3px solid ${it.color};">
+      ${skinWeaponSVG(it.weapon, it.color, it.name, "sm")}
+      <div class="sks-weap">${escHtml(it.weapon)}</div>
+      <div class="sks-name" style="color:${it.color};">${escHtml(it.name)}</div>
+      <div class="sks-price">${fmtMoneyV8(it.price)}</div>
     </div>
   `).join("");
   strip.style.transition = "none";
@@ -220,6 +348,7 @@ async function openSkinCaseV8(caseId) {
       for (let i = 0; i < c.items.length; i++) { acc += weights[i]; if (r < acc) { picked = c.items[i]; break; } }
       const item = { ...picked, id: Date.now(), case_id: c.id };
       skinsInvV8.unshift(item);
+      skinsDemoInvV8 = skinsInvV8;
       data = { item, balance: getBal(), cost: c.price };
     } else {
       data = await apiFetch("/api/skins/open", { method: "POST", body: JSON.stringify({ case_id: caseId }) });
@@ -228,15 +357,20 @@ async function openSkinCaseV8(caseId) {
 
     fillSkinCaseStripV8(c, data.item);
     const strip = document.getElementById("skCaseStrip");
+    let winEl = null;
     if (strip) {
       void strip.offsetWidth;
-      const itemW = strip.firstElementChild ? strip.firstElementChild.getBoundingClientRect().width + 8 : 88;
+      winEl = strip.children[SK_WIN_INDEX_V8] || null;
       const wrapW = strip.parentElement ? strip.parentElement.clientWidth : 320;
-      const offset = 34 * itemW - wrapW / 2 + itemW / 2 + (Math.random() - 0.5) * 26;
-      strip.style.transition = "transform 3.2s cubic-bezier(0.12, 0.85, 0.18, 1)";
-      strip.style.transform = `translateX(-${Math.max(0, offset)}px)`;
+      const cardCenter = winEl ? (winEl.offsetLeft + winEl.offsetWidth / 2) : (SK_WIN_INDEX_V8 * 104 + 52);
+      const maxJitter = winEl ? Math.floor(winEl.offsetWidth * 0.16) : 14;
+      const jitter = (Math.random() * 2 - 1) * maxJitter;
+      const offset = Math.max(0, cardCenter - wrapW / 2 + jitter);
+      strip.style.transition = "transform 3.3s cubic-bezier(0.10, 0.88, 0.16, 1)";
+      strip.style.transform = `translateX(-${offset.toFixed(1)}px)`;
     }
-    await v6Sleep(3300);
+    await v6Sleep(3380);
+    if (winEl) winEl.classList.add("sk-strip-winner");
 
     if (!state.isDemo) applyBalance(data.balance);
     const it = data.item;
@@ -246,9 +380,9 @@ async function openSkinCaseV8(caseId) {
 
     if (dropBox) {
       dropBox.innerHTML = `
-        <div class="sk-drop-card" style="border-color:${it.color};box-shadow:0 0 28px ${it.color}44;">
+        <div class="sk-drop-card" style="--rc:${it.color};border-color:${it.color};box-shadow:0 0 32px ${it.color}55;">
           <div class="skd-label">ВЫПАЛ СКИН!</div>
-          ${skinWeaponSVG(it.weapon, it.color)}
+          ${skinWeaponSVG(it.weapon, it.color, it.name, "lg")}
           <div class="skd-name" style="color:${it.color};">${escHtml(it.weapon)} | ${escHtml(it.name)}</div>
           <div class="skd-price">${fmtMoneyV8(it.price)}</div>
           <div class="btn-row" style="margin-top:10px;">
@@ -273,6 +407,7 @@ async function sellSkinV8(invId, fromDrop = false) {
       const idx = skinsInvV8.findIndex(x => x.id === invId);
       if (idx === -1) return;
       const [item] = skinsInvV8.splice(idx, 1);
+      skinsDemoInvV8 = skinsInvV8;
       applyBalance(getBal() + item.price);
       showToast(`Продано за ${fmtMoneyV8(item.price)}`, "success");
     } else {
@@ -319,7 +454,7 @@ function renderUpgraderV8(cont) {
   cont.innerHTML = `
     <div class="upg-stage">
       <div class="upg-wheel-wrap">
-        <div class="upg-wheel" id="upgWheel" style="background:conic-gradient(#10b981 0deg ${deg}deg, rgba(244,63,94,0.32) ${deg}deg 360deg);">
+        <div class="upg-wheel" id="upgWheel" style="background:conic-gradient(#10b981 0deg ${deg}deg, rgba(244,63,94,0.34) ${deg}deg 360deg);">
           <div class="upg-wheel-inner">
             <div class="upg-chance-num">${chance > 0 ? chance.toFixed(1) + "%" : "—"}</div>
             <div class="upg-chance-sub">${ratio > 0 ? ratio.toFixed(2) + "×" : "Выберите скины"}</div>
@@ -331,12 +466,12 @@ function renderUpgraderV8(cont) {
       <div class="upg-pair">
         <div class="upg-slot">
           <div class="upg-slot-lbl">ВАШ СКИН</div>
-          ${upgSrcV8 ? `${skinWeaponSVG(upgSrcV8.weapon, upgSrcV8.color)}<div class="ski-name" style="color:${upgSrcV8.color};">${escHtml(upgSrcV8.name)}</div><div class="ski-price">${fmtMoneyV8(upgSrcV8.price)}</div>` : `<div style="font-size:11px;color:var(--muted);padding:14px 0;">Откройте кейс, чтобы получить скин</div>`}
+          ${upgSrcV8 ? `${skinWeaponSVG(upgSrcV8.weapon, upgSrcV8.color, upgSrcV8.name, "sm")}<div class="ski-weap">${escHtml(upgSrcV8.weapon)}</div><div class="ski-name" style="color:${upgSrcV8.color};">${escHtml(upgSrcV8.name)}</div><div class="ski-price">${fmtMoneyV8(upgSrcV8.price)}</div>` : `<div style="font-size:11px;color:var(--muted);padding:14px 0;">Откройте кейс, чтобы получить скин</div>`}
         </div>
         <div class="upg-arrow">➔</div>
         <div class="upg-slot">
           <div class="upg-slot-lbl">ЦЕЛЬ АПГРЕЙДА</div>
-          ${upgTgtV8 ? `${skinWeaponSVG(upgTgtV8.weapon, upgTgtV8.color)}<div class="ski-name" style="color:${upgTgtV8.color};">${escHtml(upgTgtV8.name)}</div><div class="ski-price">${fmtMoneyV8(upgTgtV8.price)}</div>` : `<div style="font-size:11px;color:var(--muted);padding:14px 0;">Нет доступных целей</div>`}
+          ${upgTgtV8 ? `${skinWeaponSVG(upgTgtV8.weapon, upgTgtV8.color, upgTgtV8.name, "sm")}<div class="ski-weap">${escHtml(upgTgtV8.weapon)}</div><div class="ski-name" style="color:${upgTgtV8.color};">${escHtml(upgTgtV8.name)}</div><div class="ski-price">${fmtMoneyV8(upgTgtV8.price)}</div>` : `<div style="font-size:11px;color:var(--muted);padding:14px 0;">Нет доступных целей</div>`}
         </div>
       </div>
 
@@ -348,6 +483,8 @@ function renderUpgraderV8(cont) {
     <div class="sk-pick-strip">
       ${skinsInvV8.length ? skinsInvV8.map(s => `
         <div class="sk-pick-chip ${upgSrcV8 && upgSrcV8.id===s.id ? 'sel' : ''}" style="border-color:${s.color}66;" onclick="pickUpgSrcV8(${s.id})">
+          ${skinWeaponSVG(s.weapon, s.color, s.name, "sm")}
+          <div class="ski-weap">${escHtml(s.weapon)}</div>
           <div class="ski-name" style="color:${s.color};">${escHtml(s.name)}</div>
           <div class="ski-price">${fmtMoneyV8(s.price)}</div>
         </div>
@@ -358,6 +495,7 @@ function renderUpgraderV8(cont) {
     <div class="sk-pick-strip">
       ${targets.length ? targets.map(t => `
         <div class="sk-pick-chip ${upgTgtV8 && upgTgtV8.id===t.id ? 'sel' : ''}" style="border-color:${t.color}66;" onclick="pickUpgTgtV8('${t.id}')">
+          ${skinWeaponSVG(t.weapon, t.color, t.name, "sm")}
           <div class="ski-weap">${escHtml(t.weapon)}</div>
           <div class="ski-name" style="color:${t.color};">${escHtml(t.name)}</div>
           <div class="ski-price">${fmtMoneyV8(t.price)}</div>
@@ -406,9 +544,13 @@ async function runUpgradeV8() {
       arm.style.transition = "none";
       arm.style.transform = "rotate(0deg)";
       void arm.offsetWidth;
-      const totalDeg = 1440 + Number(data.stop_angle || 0);
+      const winArc = Number(data.chance || 0) * 3.6;
+      let stopDeg = Number(data.stop_angle || 0);
+      if (data.won) stopDeg = Math.max(2, Math.min(Math.max(2, winArc - 2), stopDeg));
+      else stopDeg = Math.max(Math.min(358, winArc + 2), Math.min(358, stopDeg));
+      const totalDeg = 1440 + stopDeg;
       arm.style.transition = "transform 3.3s cubic-bezier(0.14, 0.88, 0.2, 1)";
-      arm.style.transform = `rotate(${totalDeg}deg)`;
+      arm.style.transform = `rotate(${totalDeg.toFixed(1)}deg)`;
     }
     await v6Sleep(3400);
 
@@ -434,8 +576,8 @@ function renderInventoryV8(cont) {
   cont.innerHTML = `
     <div class="sk-loot-grid">
       ${skinsInvV8.map(it => `
-        <div class="sk-item-card" style="border-color:${it.color}77;">
-          ${skinWeaponSVG(it.weapon, it.color)}
+        <div class="sk-item-card" style="--rc:${it.color};border-color:${it.color}77;">
+          ${skinWeaponSVG(it.weapon, it.color, it.name, "md")}
           <div class="ski-weap">${escHtml(it.weapon)}</div>
           <div class="ski-name" style="color:${it.color};">${escHtml(it.name)}</div>
           <div class="ski-price">${fmtMoneyV8(it.price)}</div>

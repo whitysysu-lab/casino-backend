@@ -1991,3 +1991,61 @@ nav {
   background: rgba(15,23,42,0.85); border: 1.5px solid rgba(148,163,184,0.22); flex-shrink: 0;
 }
 .sk-pick-chip.sel { background: rgba(56,189,248,0.18); border-color: #38bdf8 !important; box-shadow: 0 0 14px rgba(56,189,248,0.35); }
+
+/* === SKINS ROULETTE & GFX v8.0.5 === */
+.sk-roulette-wrap {
+  height: 114px !important;
+  background: radial-gradient(circle at 50% 50%, #111827, #060913 85%);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.85), 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.sk-roulette-wrap::before,
+.sk-roulette-wrap::after {
+  content: "";
+  position: absolute; top: 0; bottom: 0; width: 34px; z-index: 4; pointer-events: none;
+}
+.sk-roulette-wrap::before { left: 0; background: linear-gradient(90deg, #060913 15%, transparent); }
+.sk-roulette-wrap::after { right: 0; background: linear-gradient(270deg, #060913 15%, transparent); }
+.sk-roul-pointer {
+  width: 3px !important;
+  background: linear-gradient(180deg, #fde047, #f59e0b, #fde047) !important;
+  box-shadow: 0 0 12px #fde047, 0 0 20px rgba(245, 158, 11, 0.7) !important;
+}
+.sk-roul-pointer::before {
+  content: ""; position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fde047;
+}
+.sk-roul-pointer::after {
+  content: ""; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%);
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 9px solid #fde047;
+}
+.sk-roul-strip {
+  display: flex; align-items: center; height: 100%; padding: 0; margin: 0; will-change: transform;
+}
+.sk-strip-item {
+  width: 96px; height: 96px; margin: 0 4px; padding: 5px 4px; box-sizing: border-box; flex-shrink: 0;
+  border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc, #38bdf8) 22%, #0f172a), #0b1120 85%);
+  border: 1px solid color-mix(in srgb, var(--rc, #38bdf8) 45%, transparent);
+  overflow: hidden; transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.sk-strip-item.sk-strip-winner {
+  transform: scale(1.06);
+  box-shadow: 0 0 22px var(--rc, #fde047), inset 0 0 14px color-mix(in srgb, var(--rc, #fde047) 40%, transparent);
+  border-color: #fde047 !important;
+  z-index: 3;
+}
+.sks-weap { font-size: 8.5px; color: #94a3b8; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px; }
+.sks-name { font-size: 10px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px; }
+.sks-price { font-size: 10px; font-weight: 900; color: #fde047; font-family: var(--font-mono, monospace); line-height: 1.15; }
+.sk-item-card {
+  background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--rc, #38bdf8) 20%, #0f172a), #0b1120 82%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.sk-case-card {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--ac, #38bdf8) 22%, #131c31), #0b1120 82%) !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07);
+}
+.sk-drop-card {
+  background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--rc, #38bdf8) 26%, #0f172a), #070b14 82%) !important;
+}

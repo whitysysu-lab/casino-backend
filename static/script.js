@@ -851,9 +851,9 @@ async function loadProfile() {
     document.getElementById("welcomeAva").textContent = state.username.charAt(0).toUpperCase();
     document.getElementById("profName").textContent = state.username;
     document.getElementById("profId").textContent = state.userId;
-    document.getElementById("profBal").textContent = Number(state.realBalance).toFixed(2);
+    document.getElementById("profBal").textContent = fmtUSD(state.realBalance).replace(/^\$/, "");
     document.getElementById("profGames").textContent = state.gamesPlayed;
-    document.getElementById("profWon").textContent = Number(state.totalWon).toFixed(2);
+    document.getElementById("profWon").textContent = fmtUSD(state.totalWon).replace(/^\$/, "");
     renderWithdrawals();
     renderSessionHistory();
     renderGamesGrid();
@@ -944,7 +944,7 @@ function renderAdminUsers() {
         <strong>${idx + 1}. ${escHtml(u.username)}</strong>
         <div style="color:var(--muted);font-size:11px;">ID: ${u.user_id} • Игр: ${u.games_played} • 💎 Полу-Демо: ${fmtUSD(u.semi_balance || 0)}</div>
       </div>
-      <div style="color:#34d399;font-weight:900;">$${Number(u.balance).toFixed(2)}</div>
+      <div style="color:#34d399;font-weight:900;">${fmtUSD(u.balance)} <span style="color:#38bdf8;font-size:10px;">(💎 ${fmtUSD(u.semi_demo_balance ?? 1000)})</span></div>
     </div>
   `).join("");
 }
@@ -2979,7 +2979,8 @@ function initPlinkoBoard() {
 function syncPlinkoVisualBalance(bump = false) {
   if (plinkoState.confirmedBalance === null) return;
   const shown = Math.max(0, round2(plinkoState.confirmedBalance - plinkoState.unsettledWin - plinkoState.inFlightCost));
-  if (state.isDemo) state.demoBalance = shown;
+  if (state.playMode === "demo" || state.isDemo) state.demoBalance = shown;
+  else if (state.playMode === "semi") state.semiBalance = shown;
   else state.realBalance = shown;
   updateBalanceUI(bump);
 }

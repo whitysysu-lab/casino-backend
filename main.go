@@ -136,7 +136,7 @@ func (s *Server) securityAndCORSMiddleware(next http.Handler) http.Handler {
 			w.Header().Add("Vary", "Origin")
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Telegram-Init-Data, X-Owner-Pin")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Telegram-Init-Data, X-Owner-Pin, X-Play-Mode")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -269,7 +269,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/owner/settings", s.handleOwnerUpdateSettings)
 	mux.HandleFunc("GET /api/owner/audit", s.handleOwnerAuditLogs)
 
-	return s.securityAndCORSMiddleware(gzipMiddleware(mux))
+	return s.securityAndCORSMiddleware(playModeMiddleware(gzipMiddleware(mux)))
 }
 
 func main() {

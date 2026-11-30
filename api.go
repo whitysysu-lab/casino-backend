@@ -320,8 +320,9 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user_id":          uid,
 		"username":         freshUser.Username,
-		"balance":          toDollars(freshUser.BalanceCents),
-		"games_played":     freshUser.GamesPlayed,
+		"balance":           toDollars(freshUser.BalanceCents),
+		"semi_demo_balance": toDollars(freshUser.SemiDemoCents),
+		"games_played":      freshUser.GamesPlayed,
 		"total_won":        toDollars(freshUser.TotalWonCents),
 		"hilo_card":        hiloCard,
 		"limits": map[string]any{
@@ -617,22 +618,23 @@ func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 
 		uRows, err := s.pool.Query(
 			ctx,
-			`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, games_played, total_won_cents
+			`SELECT user_id, COALESCE(username, 'Игрок'), balance_cents, COALESCE(semi_demo_cents, 100000), games_played, total_won_cents
 			 FROM users ORDER BY balance_cents DESC LIMIT 50`,
 		)
 		if err == nil {
 			defer uRows.Close()
 			for uRows.Next() {
-				var uid, bal, won int64
+				var uid, bal, semiBal, won int64
 				var uname string
 				var gp int
-				if uRows.Scan(&uid, &uname, &bal, &gp, &won) == nil {
+				if uRows.Scan(&uid, &uname, &bal, &semiBal, &gp, &won) == nil {
 					usersList = append(usersList, map[string]any{
-						"user_id":      uid,
-						"username":     uname,
-						"balance":      toDollars(bal),
-						"games_played": gp,
-						"total_won":    toDollars(won),
+						"user_id":           uid,
+						"username":          uname,
+						"balance":           toDollars(bal),
+						"semi_demo_balance": toDollars(semiBal),
+						"games_played":      gp,
+						"total_won":         toDollars(won),
 					})
 				}
 			}
