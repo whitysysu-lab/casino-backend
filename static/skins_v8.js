@@ -336,7 +336,7 @@ async function openSkinCaseV8(caseId) {
   const dropBox = document.getElementById("skDropBox");
   if (btn) btn.disabled = true;
   if (dropBox) dropBox.innerHTML = "";
-  playSFX("chip");
+  playSFX("case_open");
 
   try {
     let data;
@@ -375,7 +375,7 @@ async function openSkinCaseV8(caseId) {
     if (!state.isDemo) applyBalance(data.balance);
     const it = data.item;
     const isWin = it.price >= c.price;
-    playSFX(it.price >= c.price * 2.5 ? "bigwin" : (isWin ? "win" : "lose"));
+    playSFX(it.price >= c.price * 2.5 ? "skin_drop_rare" : (isWin ? "win" : "lose"));
     haptic(isWin ? "win" : "tap");
 
     if (dropBox) {
@@ -513,7 +513,7 @@ async function runUpgradeV8() {
   skinsBusyV8 = true;
   const btn = document.getElementById("upgRunBtn");
   if (btn) btn.disabled = true;
-  playSFX("chip");
+  playSFX("upgrade_spin");
 
   try {
     let data;

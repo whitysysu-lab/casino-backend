@@ -619,7 +619,7 @@ async function buySemiStars(stars) {
     const d = await apiFetch("/api/stars/invoice", { method: "POST", body: JSON.stringify({ stars, mode: "semi" }) });
     if (d.invoice_url && tg && tg.openInvoice) {
       tg.openInvoice(d.invoice_url, (st) => {
-        if (st === "paid") { showToast(`💎 Зачислено ${fmtUSD(stars * 100)} на Полу-Демо!`, "success"); loadProfile(); }
+        if (st === "paid") { playSFX("deposit_stars"); showToast(`💎 Зачислено ${fmtUSD(stars * 100)} на Полу-Демо!`, "success"); loadProfile(); }
       });
     } else if (d.invoice_url) {
       window.open(d.invoice_url, "_blank");
@@ -2112,7 +2112,7 @@ async function playDice() {
     const target = parseInt(document.getElementById("diceSlider").value);
     const direction = window._diceDir;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("dice_roll");
 
     let data;
     if (state.isDemo) {
@@ -2182,7 +2182,7 @@ async function playCoinflip() {
     const bet = getBet();
     const choice = window._coinSide;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("coin_flip");
 
     let data;
     if (state.isDemo) {
@@ -2550,7 +2550,7 @@ async function playRoulette() {
     if (bet_type === "number" && (isNaN(number) || number < 0 || number > 36)) throw new Error("Число от 0 до 36");
 
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("roulette_spin");
 
     let data;
     if (state.isDemo) {
@@ -2669,7 +2669,7 @@ async function playWheel() {
   try {
     const bet = getBet();
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("roulette_spin");
 
     let data;
     if (state.isDemo) {
@@ -2765,7 +2765,7 @@ async function playHilo() {
     const bet = getBet();
     const guess = window._hiloDir;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("card_flip");
 
     let data;
     if (state.isDemo) {
@@ -3921,7 +3921,7 @@ async function bjHit() {
   const g = state.isDemo ? state.demoBj : state.activeBj;
   if (!g || state.busy) return;
   const reqTok = screenToken;
-  state.busy = true; playSFX("tick");
+  state.busy = true; playSFX("card_flip");
   try {
     if (state.isDemo) {
       g.player_hand.push(g.deck.pop());
@@ -4003,7 +4003,7 @@ async function bjDouble() {
   if (state.busy) return;
   const reqTok = screenToken;
   try {
-    state.busy = true; haptic("tap"); playSFX("tap");
+    state.busy = true; haptic("tap"); playSFX("card_flip");
     if (state.isDemo) {
       const g = state.demoBj;
       if (!g || g.player_hand.length !== 2) return;
@@ -4123,7 +4123,7 @@ async function playThimbles() {
   try {
     const bet = getBet(), cup = window._thCup, balls = window._thBalls;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("thimbles_shuffle");
 
     let data;
     if (state.isDemo) {
@@ -4171,7 +4171,7 @@ async function playRps() {
   try {
     const bet = getBet(), choice = window._rpsChoice;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("rps_shake");
 
     let data;
     if (state.isDemo) {
@@ -4317,6 +4317,7 @@ async function buyScratch() {
       const win = capDemoWin(bet * mult);
       data = { grid, win_symbol, multiplier: mult, win, balance: prev - bet + win };
     } else {
+      playSFX("scratch_rub");
       data = await apiFetch("/api/play/scratch", { method: "POST", body: JSON.stringify({ bet }) });
     }
 
@@ -4384,7 +4385,7 @@ async function playDice7() {
   try {
     const bet = getBet(), choice = window._d7Choice;
     state.busy = true; setBtnDisabled("playBtn", true);
-    prev = deductBetNow(bet); haptic("tap"); playSFX("tap");
+    prev = deductBetNow(bet); haptic("tap"); playSFX("dice_roll");
 
     let data;
     if (state.isDemo) {
@@ -4457,6 +4458,7 @@ async function buyStars(stars) {
     if (tg && tg.openInvoice) {
       tg.openInvoice(data.invoice_url, status => {
         if (status === "paid") {
+          playSFX("deposit_stars");
           showToast("Оплата прошла успешно! Обновляем баланс...", "success");
           setTimeout(loadProfile, 1200);
         }
@@ -4716,7 +4718,7 @@ async function stepChicken() {
   const active = state.isDemo ? state.demoChicken : state.activeChicken;
   if (!active || state.busy) return;
   const reqTok = screenToken;
-  state.busy = true;
+  state.busy = true; playSFX("chicken_step");
   try {
     if (state.isDemo) {
       const nextStep = active.step + 1;

@@ -17,10 +17,43 @@
   const mp3Buffers = {};
   const mp3Loading = {};
   const MP3_MANIFEST = {
-    mc_upgrade: "/static/sfx/mc_upgrade.mp3",
-    mc_repair:  "/static/sfx/mc_repair.mp3",
-    mc_break:     "/static/sfx/mc_break.mp3",
-    zero_balance: "/static/sfx/zero_balance.mp3"
+    mc_upgrade:    "/static/sfx/mc_upgrade.mp3",
+    mc_repair:     "/static/sfx/mc_repair.mp3",
+    mc_break:      "/static/sfx/mc_break.mp3",
+    zero_balance:  "/static/sfx/zero_balance.mp3",
+    win:           "/static/sfx/win.mp3",
+    bigwin:        "/static/sfx/bigwin.mp3",
+    lose:          "/static/sfx/lose.mp3",
+    tap:           "/static/sfx/tap.mp3",
+    chip:          "/static/sfx/chip.mp3",
+    case_open:     "/static/sfx/case_open.mp3",
+    bonus_trigger: "/static/sfx/bonus_trigger.mp3",
+    boom:          "/static/sfx/boom.mp3",
+    card_flip:     "/static/sfx/card_flip.mp3",
+    cascade:       "/static/sfx/cascade.mp3",
+    plinko_peg:    "/static/sfx/plinko_peg.mp3",
+    peg:           "/static/sfx/plinko_peg.mp3",
+    cashout:       "/static/sfx/cashout.mp3",
+    chicken_step:  "/static/sfx/chicken_step.mp3",
+    coin_flip:     "/static/sfx/coin_flip.mp3",
+    deposit_stars: "/static/sfx/deposit_stars.mp3",
+    dice_roll:     "/static/sfx/dice_roll.mp3",
+    kick_goal:     "/static/sfx/kick_goal.mp3",
+    kick_save:     "/static/sfx/kick_save.mp3",
+    merge_fuse:    "/static/sfx/merge_fuse.mp3",
+    mine_safe:        "/static/sfx/mine_safe.mp3",
+    gem:              "/static/sfx/mine_safe.mp3",
+    pvp_match:        "/static/sfx/pvp_match.mp3",
+    race_engine:      "/static/sfx/race_engine.mp3",
+    roulette_spin:    "/static/sfx/roulette_spin.mp3",
+    rps_shake:        "/static/sfx/rps_shake.mp3",
+    scratch_rub:      "/static/sfx/scratch_rub.mp3",
+    skin_drop_rare:   "/static/sfx/skin_drop_rare.mp3",
+    spin_start:       "/static/sfx/spin_start.mp3",
+    thimbles_shuffle: "/static/sfx/thimbles_shuffle.mp3",
+    thunder:          "/static/sfx/thunder.mp3",
+    tick:             "/static/sfx/tick.mp3",
+    upgrade_spin:     "/static/sfx/upgrade_spin.mp3"
   };
 
   let activeVoiceCount = 0;

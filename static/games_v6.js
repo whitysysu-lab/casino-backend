@@ -247,6 +247,7 @@ const PA_ZEUS_SYMS = ["💎", "🔷", "🟢", "🟡", "🔴", "🏺", "💍", "�
 const DOG_SYMS = ["10", "J", "Q", "K", "🦴", "📿", "🐶", "🌭", "🐕", "🏠"];
 
 function showSlotBonusIntroV6(boardId, title, sub) {
+  playSFX("bonus_trigger");
   const board = document.getElementById(boardId);
   if (!board) return;
   const old = board.querySelector(".slot-bonus-intro");
@@ -265,7 +266,7 @@ async function spinGridAnimV6(gridId, cols, syms, finalRenderFn) {
   if (!el) return;
   const total = el.children.length || (cols * 5);
   el.classList.add("slot-spinning");
-  playSFX("tick");
+  playSFX("spin_start");
   for (let f = 0; f < 4; f++) {
     for (let i = 0; i < el.children.length; i++) {
       const tile = el.children[i];
@@ -1541,7 +1542,7 @@ async function kickPenaltyV6(zone) {
     if (!state.isDemo) state.activePenalty = null;
     if (btn) btn.classList.add("keeper-save");
     if (cashBtn) cashBtn.style.display = "none";
-    playSFX("lose");
+    playSFX("kick_save");
     showOutcome("gameResult", penV6.bet, 0, "🧤 Вратарь потащил!", "penalty");
     pushGameHistory("penalty", "🧤", "lose");
   } else if (res.status === "won") {
@@ -1550,11 +1551,12 @@ async function kickPenaltyV6(zone) {
     if (btn) btn.classList.add("goal-hit");
     if (cashBtn) cashBtn.style.display = "none";
     applyBalance(res.balance);
-    playSFX("win");
+    playSFX("kick_goal");
     showOutcome("gameResult", penV6.bet, res.win, `5/5 ГОЛОВ • ${res.multiplier}×`, "penalty");
     pushGameHistory("penalty", `${res.multiplier}×`, "win");
   } else {
     if (btn) btn.classList.add("goal-hit");
+    playSFX("kick_goal");
     penV6.step = res.step; penV6.mult = res.multiplier;
     if (!state.isDemo) state.activePenalty = { bet: penV6.bet, step: res.step, multiplier: res.multiplier, history: penV6.history, potential_win: res.potential_win };
     document.getElementById("penMultLbl").textContent = `${res.multiplier}× (след. ${res.next_mult}×)`;
@@ -1706,7 +1708,7 @@ async function revealCM(cell) {
     if (el) { el.className = "mine-cell safe"; el.textContent = CRYPTO_ICONS[cell % CRYPTO_ICONS.length]; }
     document.getElementById("cmMultLbl").textContent = `${d.multiplier}×`;
     if (cashBtn) { cashBtn.style.display = "block"; cashBtn.textContent = `ЗАБРАТЬ ${fmtUSD(Number(d.potential_win))} (${d.multiplier}×)`; }
-    playSFX("win");
+    playSFX("mine_safe");
   }
 }
 
@@ -1898,7 +1900,7 @@ async function fuseMergeV6() {
     mgV6.tier = d.tier; mgV6.mult = d.multiplier;
     if (!state.isDemo) state.activeCryptoMerge = { bet: mgV6.bet, tier: mgV6.tier, multiplier: mgV6.mult, potential_win: d.potential_win };
     if (reactor) { reactor.classList.add("cm-win-fx"); setTimeout(() => reactor.classList.remove("cm-win-fx"), 500); }
-    playSFX("win"); haptic("tap");
+    playSFX("merge_fuse"); haptic("tap");
     spawnFloatTag("mgReactor", `${MERGE_TIERS[mgV6.tier].ico} ${d.multiplier}×`);
     const cb = document.getElementById("mgCashBtn");
     if (cb) { cb.disabled = false; cb.textContent = `ЗАБРАТЬ ${fmtUSD(Number(d.potential_win))}`; }
@@ -2414,7 +2416,7 @@ async function handleMPRaceBtn(car) {
     const res = await apiFetch("/api/mp/race/bet", {
       method: "POST",
       body: JSON.stringify({ bet, car, pick: `car${car}`, auto_cashout: auto })
-    });
+    }); playSFX("race_engine");
     applyBalance(res.balance);
     haptic("light");
     showToast(`Ставка на Авто #${car} (${fmtUSD(bet)}) принята!`, "success");
@@ -3052,6 +3054,7 @@ async function joinPvPRoomV6(roomId) {
   try {
     const d = await apiFetch("/api/pvp/join", { method: "POST", body: JSON.stringify({ room_id: roomId }) });
     applyBalance(d.balance);
+    playSFX("pvp_match");
     await playPvPDuelAnimationV6({
       id: roomId, game_type: meta.game_type || "coinflip", bet: Number(meta.bet) || 1,
       opponent_id: Number(meta.creator_id || 0), opponent: meta.creator_name || "Соперник",
