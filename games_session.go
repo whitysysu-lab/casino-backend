@@ -434,8 +434,19 @@ func crashCurrentMult(startedAt float64) float64 {
 }
 
 func drawCrashPoint() float64 {
+	return drawCrashPointFor(false)
+}
+
+func drawCrashPointFor(hardEdge bool) float64 {
 	r := float64(cryptoRandInt(999999)+1) / 1000000.0
-	val := 0.94 / r
+	rtp := 0.94
+	if hardEdge {
+		if r < 0.50 {
+			return 1.0
+		}
+		rtp = 0.50
+	}
+	val := rtp / r
 	if val < 1.01 {
 		return 1.0
 	}
@@ -594,7 +605,7 @@ func (s *Server) handleCrashStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cp := drawCrashPoint(s.isHardEdge())
+	cp := drawCrashPointFor(s.isHardEdge())
 	now := nowFloatSec()
 	activeFlag := 1
 	if cp <= 1.00 {
