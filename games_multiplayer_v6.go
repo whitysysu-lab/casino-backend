@@ -54,8 +54,21 @@ func newGlobalCrashHub() *GlobalCrashHub {
 	}
 }
 
-func generateSharedCrashPoint() float64 {
+func generateSharedCrashPoint(hardEdge bool) float64 {
 	u := float64(cryptoRandInt(1000000)+1) / 1000000.0
+	if hardEdge {
+		if u < 0.50 {
+			return 1.00
+		}
+		cp := 0.50 / u
+		if cp < 1.01 {
+			cp = 1.01
+		}
+		if cp > 100.0 {
+			cp = 100.0
+		}
+		return round2(cp)
+	}
 	if u < 0.04 {
 		return 1.00
 	}
@@ -93,7 +106,7 @@ func (s *Server) tickGlobalCrash(ctx context.Context, now time.Time) {
 	case "betting":
 		if elapsed >= 6.0 {
 			h.phaseStart = now
-			h.crashPoint = generateSharedCrashPoint()
+			h.crashPoint = generateSharedCrashPoint(s.isHardEdge())
 			h.currentMult = 1.00
 			if h.crashPoint <= 1.00 {
 				h.phase = "crashed"
@@ -507,8 +520,21 @@ func newGlobalRaceHub() *GlobalRaceHub {
 	}
 }
 
-func generateRaceBustPoint() float64 {
+func generateRaceBustPoint(hardEdge bool) float64 {
 	u := float64(cryptoRandInt(1000000)+1) / 1000000.0
+	if hardEdge {
+		if u < 0.50 {
+			return 1.00
+		}
+		cp := 0.50 / u
+		if cp < 1.01 {
+			cp = 1.01
+		}
+		if cp > 100.0 {
+			cp = 100.0
+		}
+		return round2(cp)
+	}
 	if u < 0.04 {
 		return 1.00
 	}
@@ -556,8 +582,8 @@ func (s *Server) tickGlobalRace(ctx context.Context, now time.Time) {
 		if elapsed >= 6.0 {
 			h.phase = "racing"
 			h.phaseStart = now
-			h.car1Bust = generateRaceBustPoint()
-			h.car2Bust = generateRaceBustPoint()
+			h.car1Bust = generateRaceBustPoint(s.isHardEdge())
+			h.car2Bust = generateRaceBustPoint(s.isHardEdge())
 			h.car1Mult = 1.00
 			h.car2Mult = 1.00
 			h.car1Busted = h.car1Bust <= 1.00
@@ -1216,7 +1242,11 @@ func (s *Server) handlePvPJoin(w http.ResponseWriter, r *http.Request) {
 	if creatorWins {
 		winnerID = creatorID
 	}
-	payoutCents := int64(math.Floor(float64(betCents) * 1.90))
+	pvpMult := 1.90
+	if s.isHardEdge() {
+		pvpMult = 1.00
+	}
+	payoutCents := int64(math.Floor(float64(betCents) * pvpMult))
 
 	_, _ = tx.Exec(ctx,
 		`UPDATE pvp_rooms SET opponent_id = $1, opponent_name = $2, winner_id = $3, status = 'finished', result_detail = $4 WHERE id = $5`,
@@ -1653,7 +1683,11 @@ func (s *Server) handlePvPRematchRespond(w http.ResponseWriter, r *http.Request)
 	if fromWins {
 		winnerID = cp.FromID
 	}
-	payoutCents := int64(math.Floor(float64(cp.BetCents) * 1.90))
+	pvpMult := 1.90
+	if s.isHardEdge() {
+		pvpMult = 1.00
+	}
+	payoutCents := int64(math.Floor(float64(cp.BetCents) * pvpMult))
 
 	var newRoomID int64
 	_ = tx.QueryRow(ctx,

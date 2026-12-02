@@ -1117,7 +1117,7 @@ func (s *Server) handleOwnerUpdateSettings(w http.ResponseWriter, r *http.Reques
 		req.MaxWinEnabled, req.MaxWinUSD,
 		req.WithdrawalsEnabled, req.MinWithdrawUSD, req.MaxPendingWithdrawals,
 		req.MaintenanceMode,
-	) + fmt.Sprintf(" • МинСтавка:$%.2f • МемЗвук:%v • BonusBuy:%v • PvP:%v", req.MinBetUSD, req.ZeroSoundEnabled, req.BonusBuyEnabled, req.PvPEnabled)
+	) + fmt.Sprintf(" • МинСтавка:$%.2f • МемЗвук:%v • BonusBuy:%v • PvP:%v • HardEdge50:%v", req.MinBetUSD, req.ZeroSoundEnabled, req.BonusBuyEnabled, req.PvPEnabled, req.HardEdgeMode)
 	s.logStaffAction(ctx, owner.UserID, owner.Username, "settings_update", 0, summary)
 
 	writeJSON(w, http.StatusOK, map[string]any{

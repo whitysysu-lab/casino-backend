@@ -160,3 +160,21 @@ func parseCardRank(card string) string {
 	}
 	return "0"
 }
+
+// isHardEdge returns true when Owner enabled ~50% House Edge mode (~50% RTP).
+func (s *Server) isHardEdge() bool {
+	return s.getSettings().HardEdgeMode
+}
+
+// hardEdgeFactor scales ~94% RTP down to ~50% RTP when HardEdgeMode is ON.
+func (s *Server) hardEdgeFactor() float64 {
+	if s.isHardEdge() {
+		return 0.532
+	}
+	return 1.0
+}
+
+// hardEdgeFlip returns true with 46.8% probability when HardEdgeMode is ON (94% * 53.2% ≈ 50% RTP).
+func (s *Server) hardEdgeFlip() bool {
+	return s.isHardEdge() && cryptoRandInt(1000) < 468
+}

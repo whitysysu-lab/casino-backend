@@ -64,6 +64,7 @@ func (s *Server) handlePlayDice(w http.ResponseWriter, r *http.Request) {
 		rawWin = int64(math.Floor(float64(betCents) * mult))
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "dice", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -114,6 +115,7 @@ func (s *Server) handlePlayCoinflip(w http.ResponseWriter, r *http.Request) {
 		rawWin = int64(math.Floor(float64(betCents) * 1.90))
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "coinflip", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -215,6 +217,7 @@ func (s *Server) handlePlayRoulette(w http.ResponseWriter, r *http.Request) {
 		outMult = mult
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "roulette", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -257,6 +260,7 @@ func (s *Server) handlePlayWheel(w http.ResponseWriter, r *http.Request) {
 	mult := wheelSectors[idx]
 	rawWin := int64(math.Floor(float64(betCents) * mult))
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "wheel", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -352,6 +356,16 @@ func (s *Server) handlePlayHilo(w http.ResponseWriter, r *http.Request) {
 	isWin := nextCard < curCard
 	if req.Guess == "high" {
 		isWin = nextCard > curCard
+	}
+	if isWin && s.hardEdgeFlip() {
+		isWin = false
+		if req.Guess == "high" && curCard > 2 {
+			nextCard = cryptoRandInt(curCard-2) + 2
+		} else if req.Guess == "low" && curCard < 14 {
+			nextCard = curCard + 1 + cryptoRandInt(14-curCard)
+		} else {
+			nextCard = curCard
+		}
 	}
 	var winCents int64
 	if isWin {
@@ -530,6 +544,7 @@ func (s *Server) handlePlayPlinko(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	if s.isHardEdge() && totalWinCents > 0 { totalWinCents = int64(math.Floor(float64(totalWinCents) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, totalBetCents, totalWinCents, "plinko", balls)
 	if err != nil {
 		writeHandledError(w, err)
@@ -585,6 +600,7 @@ func (s *Server) handlePlayLimbo(w http.ResponseWriter, r *http.Request) {
 		rawWin = int64(math.Floor(float64(betCents) * req.Target))
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "limbo", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -664,6 +680,7 @@ func (s *Server) handlePlayKeno(w http.ResponseWriter, r *http.Request) {
 	mult := kenoPayouts[len(req.Picks)][len(hits)]
 	rawWin := int64(math.Floor(float64(betCents) * mult))
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "keno", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -746,6 +763,7 @@ func (s *Server) handlePlayCases(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawWin := int64(math.Floor(float64(betCents) * picked.Mult))
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "cases", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -861,6 +879,7 @@ func (s *Server) handlePlayBaccarat(w http.ResponseWriter, r *http.Request) {
 		rawWin = int64(math.Floor(float64(betCents) * mults[winner]))
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "baccarat", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -929,6 +948,7 @@ func (s *Server) handlePlayThimbles(w http.ResponseWriter, r *http.Request) {
 		outMult = mult
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "thimbles", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -985,6 +1005,7 @@ func (s *Server) handlePlayRPS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rawWin := int64(math.Floor(float64(betCents) * mult))
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "rps", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -1052,6 +1073,7 @@ func (s *Server) handlePlayPenalty(w http.ResponseWriter, r *http.Request) {
 		outMult = mult
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "penalty", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -1139,6 +1161,7 @@ func (s *Server) handlePlayScratch(w http.ResponseWriter, r *http.Request) {
 	cryptoShuffleStrings(grid)
 
 	rawWin := int64(math.Floor(float64(betCents) * mult))
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "scratch", 1)
 	if err != nil {
 		writeHandledError(w, err)
@@ -1212,6 +1235,7 @@ func (s *Server) handlePlayDice7(w http.ResponseWriter, r *http.Request) {
 		outMult = mult
 	}
 
+	if s.isHardEdge() && rawWin > 0 { rawWin = int64(math.Floor(float64(rawWin) * s.hardEdgeFactor())) }
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, betCents, rawWin, "dice7", 1)
 	if err != nil {
 		writeHandledError(w, err)

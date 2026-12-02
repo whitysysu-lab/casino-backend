@@ -235,6 +235,9 @@ func (s *Server) handleMinesReveal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(revealed) == 0 && !containsInt(mines, cell) && len(mines) > 0 && s.hardEdgeFlip() {
+		mines[0] = cell
+	}
 	if containsInt(mines, cell) {
 		if _, err := tx.Exec(ctx, `UPDATE mines_games SET active = 0 WHERE user_id = $1`, u.UserID); err != nil {
 			writeHandledError(w, err)
@@ -591,7 +594,7 @@ func (s *Server) handleCrashStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cp := drawCrashPoint()
+	cp := drawCrashPoint(s.isHardEdge())
 	now := nowFloatSec()
 	activeFlag := 1
 	if cp <= 1.00 {
@@ -1104,6 +1107,9 @@ func (s *Server) handleTowerClimb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if floor == 0 && !containsInt(traps[floor], col) && len(traps[floor]) > 0 && s.hardEdgeFlip() {
+		traps[floor][0] = col
+	}
 	if containsInt(traps[floor], col) {
 		if _, err := tx.Exec(ctx, `UPDATE tower_games SET active = 0 WHERE user_id = $1`, u.UserID); err != nil {
 			writeHandledError(w, err)
@@ -1398,7 +1404,7 @@ func (s *Server) handleBlackjackStart(w http.ResponseWriter, r *http.Request) {
 			winCents = betCents
 			outcome = "push"
 		} else if pSc == 21 {
-			winCents = s.capWin(int64(math.Floor(float64(betCents) * 2.30)))
+			winCents = s.capWin(int64(math.Floor(float64(betCents) * 2.30 * s.hardEdgeFactor())))
 			outcome = "blackjack"
 		}
 		newBal := balCents
@@ -1565,7 +1571,7 @@ func (s *Server) handleBlackjackHit(w http.ResponseWriter, r *http.Request) {
 		if dealerNatural {
 			winCents, outcome = 0, "lose"
 		} else if dSc > 21 || pSc > dSc {
-			winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90))), "win"
+			winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90*s.hardEdgeFactor()))), "win"
 		} else if pSc == dSc {
 			winCents, outcome = betCents, "push"
 		}
@@ -1697,7 +1703,7 @@ func (s *Server) handleBlackjackStand(w http.ResponseWriter, r *http.Request) {
 	if dealerNatural && !playerNatural {
 		winCents, outcome = 0, "lose"
 	} else if dSc > 21 || pSc > dSc {
-		winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90))), "win"
+		winCents, outcome = s.capWin(int64(math.Floor(float64(betCents)*1.90*s.hardEdgeFactor()))), "win"
 	} else if pSc == dSc {
 		winCents, outcome = betCents, "push"
 	}
@@ -1832,7 +1838,7 @@ func (s *Server) handleBlackjackDouble(w http.ResponseWriter, r *http.Request) {
 		}
 		dSc := bjScore(dHand)
 		if dSc > 21 || pSc > dSc {
-			winCents, outcome = s.capWin(int64(math.Floor(float64(totalBet)*1.90))), "win"
+			winCents, outcome = s.capWin(int64(math.Floor(float64(totalBet)*1.90*s.hardEdgeFactor()))), "win"
 		} else if pSc == dSc {
 			winCents, outcome = totalBet, "push"
 		}
@@ -2082,6 +2088,9 @@ func (s *Server) handleChickenStep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	nextStep := step + 1
+	if step == 0 && nextStep < crashStep && s.hardEdgeFlip() {
+		crashStep = nextStep
+	}
 	if nextStep >= crashStep {
 		if _, err := tx.Exec(ctx, `UPDATE chicken_games SET active = 0, step = $1 WHERE user_id = $2`, nextStep, u.UserID); err != nil {
 			writeHandledError(w, err)

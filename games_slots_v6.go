@@ -306,6 +306,9 @@ func (s *Server) handlePlaySlots(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if s.isHardEdge() {
+		totalMult = round2(totalMult * s.hardEdgeFactor())
+	}
 	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "slots", 1)
 	if err != nil {
@@ -505,6 +508,9 @@ func (s *Server) handlePlaySweetBonanza(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	if s.isHardEdge() {
+		totalMult = round2(totalMult * s.hardEdgeFactor())
+	}
 	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "sweetbonanza", 1)
 	if err != nil {
@@ -581,6 +587,9 @@ func (s *Server) handlePlayZeus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if s.isHardEdge() {
+		totalMult = round2(totalMult * s.hardEdgeFactor())
+	}
 	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "zeus", 1)
 	if err != nil {
@@ -763,6 +772,9 @@ func (s *Server) handlePlayDogHouse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if s.isHardEdge() {
+		totalMult = round2(totalMult * s.hardEdgeFactor())
+	}
 	rawWin := int64(math.Floor(float64(baseBetCents) * totalMult))
 	newBal, winCents, err := s.settleInstantGame(ctx, u.UserID, costCents, rawWin, "doghouse", 1)
 	if err != nil {

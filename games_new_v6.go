@@ -153,6 +153,9 @@ func (s *Server) handleCryptoMinesReveal(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	if len(revealed) == 0 && !containsInt(mines, cell) && len(mines) > 0 && s.hardEdgeFlip() {
+		mines[0] = cell
+	}
 	if containsInt(mines, cell) {
 		_, _ = tx.Exec(ctx, `UPDATE cryptomines_games SET active = 0 WHERE user_id = $1`, u.UserID)
 		var bal int64
@@ -399,7 +402,7 @@ func (s *Server) handleCryptoMergeFuse(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := mergeTiers[nextTier]
 	roll := cryptoRandInt(100)
-	if roll >= cfg.Chance {
+	if roll >= cfg.Chance || (tier == 0 && s.hardEdgeFlip()) {
 		_, _ = tx.Exec(ctx, `UPDATE cryptomerge_games SET active = 0 WHERE user_id = $1`, u.UserID)
 		var bal int64
 		_ = tx.QueryRow(ctx, `SELECT balance_cents FROM users WHERE user_id = $1`, u.UserID).Scan(&bal)
@@ -614,7 +617,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 				evType = "upgrade"
 			} else {
 				// Уже Незеритовая кирка — бонусная добыча
-				payMult = round2(0.215 * mcPickaxeTiers[tier].Mult)
+				payMult = round2(0.215 * mcPickaxeTiers[tier].Mult * s.hardEdgeFactor())
 				totalMult = round2(totalMult + payMult)
 				dur -= 2
 				if dur < 0 { dur = 0 }
@@ -624,7 +627,7 @@ func (s *Server) handlePlayMinecraft(w http.ResponseWriter, r *http.Request) {
 			repairs++
 			evType = "repair"
 		default:
-			payMult = round2(blk.BasePay * mcPickaxeTiers[tier].Mult)
+			payMult = round2(blk.BasePay * mcPickaxeTiers[tier].Mult * s.hardEdgeFactor())
 			totalMult = round2(totalMult + payMult)
 			dur -= blk.DurCost
 			if dur < 0 {
@@ -811,6 +814,9 @@ func (s *Server) handlePenaltySeriesKick(w http.ResponseWriter, r *http.Request)
 	keeperZones := cryptoSampleInts([]int{0, 1, 2, 3, 4, 5, 6, 7, 8}, keeperZonesCount)
 	keeperMain := keeperZones[0]
 	saved := containsInt(keeperZones, zone)
+	if !saved && step == 0 && s.hardEdgeFlip() {
+		saved = true
+	}
 	if saved {
 		keeperMain = zone
 	}

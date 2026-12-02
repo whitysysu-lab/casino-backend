@@ -286,11 +286,17 @@ func (s *Server) handleSkinsOpen(w http.ResponseWriter, r *http.Request) {
 	}
 
 	isSemi := isSemiMode(ctx)
+	hardWeights := [7]int{660, 200, 75, 35, 19, 9, 2}
+	hardEdge := s.isHardEdge()
 	roll := cryptoRandInt(1000)
 	acc := 0
 	picked := sc.Items[0]
-	for _, it := range sc.Items {
-		acc += it.Weight
+	for idx, it := range sc.Items {
+		wVal := it.Weight
+		if hardEdge && idx < len(hardWeights) {
+			wVal = hardWeights[idx]
+		}
+		acc += wVal
 		if roll < acc {
 			picked = it
 			break
@@ -500,13 +506,19 @@ func (s *Server) handleSkinsUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Strict 93.0% RTP (+7.0% House Edge)
-	chance := round2(93.0 / ratio)
-	if chance > 77.5 {
-		chance = 77.5
+	// Normal: 93.0% RTP (+7.0% HE); HardEdge: 50.0% RTP (+50.0% HE)
+	baseRTP := 93.0
+	maxCh, minCh := 77.5, 4.5
+	if s.isHardEdge() {
+		baseRTP = 50.0
+		maxCh, minCh = 41.5, 2.5
 	}
-	if chance < 4.5 {
-		chance = 4.5
+	chance := round2(baseRTP / ratio)
+	if chance > maxCh {
+		chance = maxCh
+	}
+	if chance < minCh {
+		chance = minCh
 	}
 	roll := float64(cryptoRandInt(10000)) / 100.0
 	won := roll < chance

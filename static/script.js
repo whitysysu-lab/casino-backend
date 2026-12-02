@@ -4965,6 +4965,7 @@ function applyOwnerSettingsToForm(st) {
   const pv = document.getElementById("ownPvPOn"); if (pv) pv.checked = st.pvp_enabled !== false;
   const an = document.getElementById("ownAnnouncement"); if (an) an.value = st.announcement_text || "";
   const lf = document.getElementById("ownLiveFeedOn"); if (lf) lf.checked = st.live_feed_enabled !== false;
+  const he = document.getElementById("ownHardEdgeOn"); if (he) he.checked = !!st.hard_edge_mode;
 
 }
 
@@ -4985,7 +4986,8 @@ async function saveOwnerSettings() {
       bonus_buy_enabled: !!document.getElementById("ownBonusBuyOn")?.checked,
       pvp_enabled: !!document.getElementById("ownPvPOn")?.checked,
       announcement_text: (document.getElementById("ownAnnouncement")?.value || "").trim(),
-      live_feed_enabled: !!document.getElementById("ownLiveFeedOn")?.checked
+      live_feed_enabled: !!document.getElementById("ownLiveFeedOn")?.checked,
+      hard_edge_mode: !!document.getElementById("ownHardEdgeOn")?.checked
     };
     const data = await ownerFetch("/api/owner/settings", {
       method: "POST",

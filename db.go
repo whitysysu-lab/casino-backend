@@ -51,6 +51,7 @@ type RuntimeSettings struct {
 	PvPEnabled            bool    `json:"pvp_enabled"`
 	AnnouncementText      string  `json:"announcement_text"`
 	LiveFeedEnabled       bool    `json:"live_feed_enabled"`
+	HardEdgeMode          bool    `json:"hard_edge_mode"`
 }
 
 func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
@@ -193,6 +194,7 @@ func initDB(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS pvp_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS announcement_text TEXT NOT NULL DEFAULT '';`,
 		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS live_feed_enabled BOOLEAN NOT NULL DEFAULT TRUE;`,
+		`ALTER TABLE casino_settings ADD COLUMN IF NOT EXISTS hard_edge_mode BOOLEAN NOT NULL DEFAULT FALSE;`,
 		`ALTER TABLE users ADD COLUMN IF NOT EXISTS semi_demo_cents BIGINT NOT NULL DEFAULT 100000;`,
 		`CREATE TABLE IF NOT EXISTS user_skins (
 			id BIGSERIAL PRIMARY KEY,
@@ -494,12 +496,12 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 		ctx,
 		`SELECT max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd,
 		        withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode,
-		        zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled
+		        zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled, hard_edge_mode
 		 FROM casino_settings WHERE id = 1`,
 	).Scan(
 		&st.MaxBetEnabled, &st.MaxBetUSD, &st.MinBetUSD, &st.MaxWinEnabled, &st.MaxWinUSD,
 		&st.WithdrawalsEnabled, &st.MinWithdrawUSD, &st.MaxPendingWithdrawals, &st.MaintenanceMode,
-		&st.ZeroSoundEnabled, &st.BonusBuyEnabled, &st.PvPEnabled, &st.AnnouncementText, &st.LiveFeedEnabled,
+		&st.ZeroSoundEnabled, &st.BonusBuyEnabled, &st.PvPEnabled, &st.AnnouncementText, &st.LiveFeedEnabled, &st.HardEdgeMode,
 	)
 	if err != nil {
 		log.Printf("[WARN] loadRuntimeSettings fallback to defaults: %v", err)
@@ -512,8 +514,8 @@ func (s *Server) loadRuntimeSettings(ctx context.Context) {
 func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) error {
 	_, err := s.pool.Exec(
 		ctx,
-		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled, updated_at)
-		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP)
+		`INSERT INTO casino_settings (id, max_bet_enabled, max_bet_usd, min_bet_usd, max_win_enabled, max_win_usd, withdrawals_enabled, min_withdraw_usd, max_pending_withdrawals, maintenance_mode, zero_sound_enabled, bonus_buy_enabled, pvp_enabled, announcement_text, live_feed_enabled, hard_edge_mode, updated_at)
+		 VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CURRENT_TIMESTAMP)
 		 ON CONFLICT (id) DO UPDATE SET
 		     max_bet_enabled = EXCLUDED.max_bet_enabled,
 		     max_bet_usd = EXCLUDED.max_bet_usd,
@@ -529,10 +531,11 @@ func (s *Server) saveRuntimeSettings(ctx context.Context, st RuntimeSettings) er
 		     pvp_enabled = EXCLUDED.pvp_enabled,
 		     announcement_text = EXCLUDED.announcement_text,
 		     live_feed_enabled = EXCLUDED.live_feed_enabled,
+		     hard_edge_mode = EXCLUDED.hard_edge_mode,
 		     updated_at = CURRENT_TIMESTAMP`,
 		st.MaxBetEnabled, st.MaxBetUSD, st.MinBetUSD, st.MaxWinEnabled, st.MaxWinUSD,
 		st.WithdrawalsEnabled, st.MinWithdrawUSD, st.MaxPendingWithdrawals, st.MaintenanceMode,
-		st.ZeroSoundEnabled, st.BonusBuyEnabled, st.PvPEnabled, st.AnnouncementText, st.LiveFeedEnabled,
+		st.ZeroSoundEnabled, st.BonusBuyEnabled, st.PvPEnabled, st.AnnouncementText, st.LiveFeedEnabled, st.HardEdgeMode,
 	)
 	if err != nil {
 		return err
